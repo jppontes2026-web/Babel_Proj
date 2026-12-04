@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Sparkles } from "lucide-react";
 import {
   computeParticipantScores,
+  getTurnStatus,
   LANGUAGE_MAP,
   MAX_TOWER_BLOCKS,
   PUPPET_MAP,
@@ -71,6 +72,7 @@ export function BabelScene({
     .sort((a, b) => a.position - b.position || a.created_at.localeCompare(b.created_at))
     .slice(0, MAX_TOWER_BLOCKS);
   const scores = computeParticipantScores(participants, orderedBlocks);
+  const turnStatus = getTurnStatus(participants, currentParticipantId, lastBlockParticipantId);
 
   // Multi-phase bipedal walk -> gesture -> walk-back controller
   const [walkState, setWalkState] = useState<{
@@ -161,27 +163,21 @@ export function BabelScene({
         </span>
       </div>
 
-      {/* Stage Challenge Banner */}
+      {/* Stage Challenge + Persistent Turn Banner */}
       {!isCapped && (
-        <div
-          aria-label="Desafio atual do palco"
-          className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-[#302719] px-4 py-2"
-        >
-          <div className="flex min-w-0 items-center gap-2">
-            <span className="label-noir shrink-0 text-noir-gold">
-              Desafio #{challengeIndex + 1}
-            </span>
-            <span className="truncate text-xs font-semibold text-foreground sm:text-sm">
-              {currentChallenge.label}
-            </span>
-          </div>
-          <div className="flex items-center gap-2">
-            {participants.length >= 2 &&
-              lastBlockParticipantId === currentParticipantId && (
-                <span className="label-noir border border-border bg-background px-2 py-0.5 text-muted-foreground">
-                  Aguarde outro jogador
-                </span>
-              )}
+        <>
+          <div
+            aria-label="Desafio atual do palco"
+            className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-[#302719] px-4 py-2"
+          >
+            <div className="flex min-w-0 items-center gap-2">
+              <span className="label-noir shrink-0 text-noir-gold">
+                Desafio #{challengeIndex + 1}
+              </span>
+              <span className="truncate text-xs font-semibold text-foreground sm:text-sm">
+                {currentChallenge.label}
+              </span>
+            </div>
             {isBonusRound && (
               <span className="label-noir inline-flex items-center gap-1 border border-noir-gold bg-noir-gold/15 px-2 py-0.5 text-noir-gold">
                 <Sparkles className="h-3 w-3" aria-hidden="true" />
@@ -189,7 +185,36 @@ export function BabelScene({
               </span>
             )}
           </div>
-        </div>
+
+          <div
+            aria-live="polite"
+            className={`flex items-center justify-between gap-2 border-b border-border px-4 py-1.5 text-xs ${
+              turnStatus.mode === "your_turn"
+                ? "bg-noir-gold/15 text-noir-gold"
+                : turnStatus.mode === "waiting"
+                  ? "bg-card/90 text-foreground"
+                  : "bg-card/60 text-muted-foreground"
+            }`}
+          >
+            <div className="flex items-center gap-2">
+              <span
+                className="h-2.5 w-2.5 shrink-0"
+                style={{
+                  backgroundColor: turnStatus.activeParticipant
+                    ? PUPPET_MAP[turnStatus.activeParticipant.puppet].cssVar
+                    : "var(--noir-gold)",
+                }}
+                aria-hidden="true"
+              />
+              <span className="label-noir font-semibold">{turnStatus.label}</span>
+            </div>
+            {turnStatus.mode === "waiting" && (
+              <span className="text-[11px] text-muted-foreground">
+                Aguardando ponto
+              </span>
+            )}
+          </div>
+        </>
       )}
 
       {/* Pure minimalist dark ink stage */}

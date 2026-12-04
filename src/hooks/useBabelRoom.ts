@@ -141,7 +141,11 @@ export function useBabelRoom(participant: ParticipantSession) {
         const next = [...prev];
         for (let i = 1; i <= toAdd; i++) {
           const blockId = `award-${messageId}-${tag}-${i}`;
-          if (next.some((b) => b.id === blockId)) continue;
+          const alreadyHasMainBlock =
+            tag === "main" &&
+            i === 1 &&
+            next.some((b) => b.message_id === messageId);
+          if (alreadyHasMainBlock || next.some((b) => b.id === blockId)) continue;
           const block: TowerBlock = {
             id: blockId,
             room_id: participant.room_id,
@@ -506,9 +510,8 @@ export function useBabelRoom(participant: ParticipantSession) {
         }
       });
 
-    const instanceUid = Math.random().toString(36).slice(2, 10);
     const dbChannel = supabase
-      .channel(`torre-de-babel-db-${participant.room_id}-${instanceUid}`)
+      .channel(`torre-de-babel-db-${participant.room_id}`)
       .on(
         "broadcast",
         { event: "round_reset" },
@@ -544,6 +547,27 @@ export function useBabelRoom(participant: ParticipantSession) {
       )
       .on(
         "broadcast",
+        { event: "request_challenge_sync" },
+        () => {
+          if (
+            onlineRef.current[0]?.id === participant.id ||
+            challengeIndexRef.current > 0 ||
+            lastBlockParticipantRef.current !== null
+          ) {
+            void dbChannelRef.current?.send({
+              type: "broadcast",
+              event: "challenge_sync",
+              payload: {
+                challengeId: challengeRef.current.id,
+                challengeIndex: challengeIndexRef.current,
+                lastBlockParticipantId: lastBlockParticipantRef.current,
+              },
+            });
+          }
+        },
+      )
+      .on(
+        "broadcast",
         { event: "challenge_sync" },
         (message) => {
           const data = message["payload"] as
@@ -553,7 +577,14 @@ export function useBabelRoom(participant: ParticipantSession) {
                 lastBlockParticipantId?: unknown;
               }
             | undefined;
-          if (typeof data?.challengeIndex === "number" && data.challengeIndex >= challengeIndexRef.current) {
+          if (typeof data?.challengeIndex !== "number") return;
+          const isNewerIndex = data.challengeIndex > challengeIndexRef.current;
+          const isSameIndexWithTurnUpdate =
+            data.challengeIndex === challengeIndexRef.current &&
+            lastBlockParticipantRef.current === null &&
+            typeof data.lastBlockParticipantId === "string";
+
+          if (isNewerIndex || isSameIndexWithTurnUpdate) {
             setChallengeIndex(data.challengeIndex);
             if (typeof data.challengeId === "string") {
               setCurrentChallenge(getChallengeById(data.challengeId));
@@ -948,7 +979,15 @@ export function useBabelRoom(participant: ParticipantSession) {
           setMessages((prev) => prev.filter((m) => m.id !== oldId));
         },
       )
-      .subscribe();
+      .subscribe((status) => {
+        if (status === "SUBSCRIBED") {
+          void dbChannel.send({
+            type: "broadcast",
+            event: "request_challenge_sync",
+            payload: { from: participant.id },
+          });
+        }
+      });
     dbChannelRef.current = dbChannel;
 
     return () => {

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Check, HandHeart, Send, Sparkles } from "lucide-react";
 import {
   evaluateMessageForBlock,
+  getTurnStatus,
   LANGUAGE_MAP,
   MAX_MESSAGE_LENGTH,
   MAX_TOWER_BLOCKS,
@@ -9,12 +10,14 @@ import {
   shouldTranslateForViewer,
   type BabelMessage,
   type LanguageCode,
+  type ParticipantSession,
   type StageChallenge,
 } from "@/lib/babel";
 import type { MessageBlockMeta } from "@/hooks/useBabelRoom";
 
 interface ChatPanelProps {
   messages: BabelMessage[];
+  participants: ParticipantSession[];
   currentParticipantId: string;
   viewerLanguage: LanguageCode;
   currentChallenge: StageChallenge;
@@ -45,6 +48,7 @@ function formatTime(iso: string): string {
 
 export function ChatPanel({
   messages,
+  participants,
   currentParticipantId,
   viewerLanguage,
   currentChallenge,
@@ -99,17 +103,26 @@ export function ChatPanel({
   }
 
   const viewerLangMeta = LANGUAGE_MAP[viewerLanguage];
+  const turnStatus = getTurnStatus(participants, currentParticipantId, lastBlockParticipantId);
 
   return (
     <section
       aria-label="Chat em tempo real"
-      className="noir-panel flex h-[calc(100vh-11.5rem)] min-h-[420px] flex-col lg:h-[calc(100vh-6.5rem)]"
+      className="noir-panel flex h-[380px] flex-col sm:h-[420px] lg:h-[calc(100vh-6.5rem)]"
     >
       {/* Panel header */}
-      <div className="flex items-center justify-between border-b border-border px-4 py-2.5">
+      <div className="flex items-center justify-between gap-2 border-b border-border px-4 py-2.5">
         <span className="label-noir text-foreground">Chat ao Vivo</span>
-        <span className="label-noir text-muted-foreground">
-          {viewerLangMeta.labelPt}
+        <span
+          className={`label-noir truncate px-2 py-0.5 text-[10px] ${
+            turnStatus.mode === "your_turn"
+              ? "border border-noir-gold/70 bg-noir-gold/15 text-noir-gold"
+              : turnStatus.mode === "waiting"
+                ? "border border-border bg-background text-foreground"
+                : "text-muted-foreground"
+          }`}
+        >
+          {turnStatus.label}
         </span>
       </div>
 

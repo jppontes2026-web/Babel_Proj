@@ -752,3 +752,69 @@ export function clearSavedParticipant(): void {
     // ignore
   }
 }
+
+export type TurnMode = "solo" | "free" | "your_turn" | "waiting";
+
+export interface TurnStatus {
+  mode: TurnMode;
+  label: string;
+  isYourTurn: boolean;
+  activeParticipant: ParticipantSession | null;
+}
+
+/**
+ * Resolves a clear, persistent turn message for the stage and chat.
+ */
+export function getTurnStatus(
+  participants: readonly ParticipantSession[],
+  currentParticipantId: string,
+  lastBlockParticipantId: string | null | undefined,
+): TurnStatus {
+  const self = participants.find((p) => p.id === currentParticipantId) ?? null;
+
+  if (participants.length < 2) {
+    return {
+      mode: "solo",
+      label: "Modo solo · cumpra o desafio para erguer blocos",
+      isYourTurn: true,
+      activeParticipant: self,
+    };
+  }
+
+  if (!lastBlockParticipantId) {
+    return {
+      mode: "free",
+      label: "Vez livre · quem cumprir o desafio primeiro pontua!",
+      isYourTurn: true,
+      activeParticipant: null,
+    };
+  }
+
+  if (lastBlockParticipantId === currentParticipantId) {
+    const eligibleOthers = participants.filter((p) => p.id !== lastBlockParticipantId);
+    if (eligibleOthers.length === 1 && eligibleOthers[0]) {
+      return {
+        mode: "waiting",
+        label: `Vez de ${eligibleOthers[0].display_name} jogar`,
+        isYourTurn: false,
+        activeParticipant: eligibleOthers[0],
+      };
+    }
+    return {
+      mode: "waiting",
+      label: "Aguarde outro jogador pontuar",
+      isYourTurn: false,
+      activeParticipant: null,
+    };
+  }
+
+  return {
+    mode: "your_turn",
+    label:
+      participants.length === 2
+        ? "Sua vez de jogar!"
+        : "Sua vez! (ou de outro colega)",
+    isYourTurn: true,
+    activeParticipant: self,
+  };
+}

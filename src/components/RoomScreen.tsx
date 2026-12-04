@@ -1,9 +1,8 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
-import { LogOut, Send, Volume2, VolumeX } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { LogOut, Volume2, VolumeX } from "lucide-react";
 import {
   computeParticipantScores,
   computeWinner,
-  MAX_MESSAGE_LENGTH,
   PUPPET_MAP,
   type ParticipantSession,
 } from "@/lib/babel";
@@ -14,7 +13,7 @@ import { ChatPanel } from "./ChatPanel";
 import { ParticipantsPanel } from "./ParticipantsPanel";
 import { WinnerOverlay } from "./WinnerOverlay";
 
-type MobileTab = "cena" | "chat" | "participantes";
+type MobileTab = "cena" | "participantes";
 
 interface RoomScreenProps {
   participant: ParticipantSession;
@@ -32,7 +31,6 @@ export function RoomScreen({
   onLeave,
 }: RoomScreenProps) {
   const [mobileTab, setMobileTab] = useState<MobileTab>("cena");
-  const [quickDraft, setQuickDraft] = useState("");
   const room = useBabelRoom(participant);
   const viewerPuppet = PUPPET_MAP[participant.puppet];
   const winner = computeWinner(room.onlineParticipants, room.towerBlocks);
@@ -57,13 +55,6 @@ export function RoomScreen({
       onVictoryChange?.(false);
     };
   }, [onVictoryChange]);
-
-  async function handleQuickSend(e: FormEvent) {
-    e.preventDefault();
-    if (room.sending || quickDraft.trim().length === 0) return;
-    const res = await room.sendMessage(quickDraft);
-    if (res.ok) setQuickDraft("");
-  }
 
   async function handleLeaveClick() {
     if (room.leaving) return;
@@ -142,11 +133,10 @@ export function RoomScreen({
         aria-label="Áreas da sala"
         className="border-b border-border bg-card px-3 py-2 lg:hidden"
       >
-        <div className="grid grid-cols-3 border border-border bg-background">
+        <div className="grid grid-cols-2 border border-border bg-background">
           {(
             [
-              { id: "cena", label: "Cena" },
-              { id: "chat", label: `Chat (${room.messages.length})` },
+              { id: "cena", label: `Palco & Chat (${room.messages.length})` },
               { id: "participantes", label: `Pessoas (${room.onlineParticipants.length})` },
             ] as const
           ).map((tab) => {
@@ -191,33 +181,6 @@ export function RoomScreen({
                 pendingIds={room.pendingIds}
                 failedIds={room.failedIds}
               />
-
-              {/* Quick mobile message composer below the scene so users can watch puppets act live */}
-              <form
-                onSubmit={handleQuickSend}
-                className="noir-panel mt-3 flex items-center gap-2 p-2.5 lg:hidden"
-              >
-                <label htmlFor="babel-scene-quick-input" className="sr-only">
-                  Enviar mensagem rápida
-                </label>
-                <input
-                  id="babel-scene-quick-input"
-                  type="text"
-                  maxLength={MAX_MESSAGE_LENGTH}
-                  value={quickDraft}
-                  onChange={(e) => setQuickDraft(e.target.value)}
-                  placeholder="Fale no palco…"
-                  className="min-w-0 flex-1 border border-border bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:border-noir-gold focus:outline-none"
-                />
-                <button
-                  type="submit"
-                  disabled={room.sending || quickDraft.trim().length === 0}
-                  aria-label="Enviar mensagem"
-                  className="label-noir inline-flex shrink-0 cursor-pointer items-center border border-noir-red bg-noir-red px-3.5 py-2 text-primary-foreground disabled:opacity-50"
-                >
-                  <Send className="h-3.5 w-3.5" aria-hidden="true" />
-                </button>
-              </form>
             </div>
 
             <div className={mobileTab === "participantes" ? "block" : "hidden lg:block"}>
@@ -228,14 +191,15 @@ export function RoomScreen({
             </div>
           </div>
 
-          {/* Right column: Real-time chat */}
+          {/* Right column on desktop, directly below the stage on mobile */}
           <div
             className={`lg:col-span-5 ${
-              mobileTab === "chat" ? "block" : "hidden lg:block"
+              mobileTab === "cena" ? "block" : "hidden lg:block"
             }`}
           >
             <ChatPanel
               messages={room.messages}
+              participants={room.onlineParticipants}
               currentParticipantId={participant.id}
               viewerLanguage={participant.language}
               currentChallenge={room.currentChallenge}

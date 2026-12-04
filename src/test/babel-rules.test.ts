@@ -13,6 +13,7 @@ import {
   evaluateChallengeMatch,
   evaluateMessageForBlock,
   getCrossLanguageTargets,
+  getTurnStatus,
   isBonusChallengeRound,
   isPuppetId,
   loadSavedParticipant,
@@ -219,5 +220,37 @@ describe("Torre de Babel domain rules", () => {
         currentBlockCount: 1,
       }).eligible,
     ).toBe(true);
+  });
+
+  it("reports clear turn status across solo, free start, waiting, and active turns", () => {
+    const p1: ParticipantSession = {
+      id: "p1",
+      room_id: "r1",
+      display_name: "Ana",
+      language: "pt",
+      puppet: "pierrot",
+      joined_at: "2026-12-04T12:00:00.000Z",
+    };
+    const p2: ParticipantSession = {
+      id: "p2",
+      room_id: "r1",
+      display_name: "Bruno",
+      language: "pt",
+      puppet: "corvo",
+      joined_at: "2026-12-04T12:01:00.000Z",
+    };
+
+    expect(getTurnStatus([p1], "p1", null).mode).toBe("solo");
+    expect(getTurnStatus([p1, p2], "p1", null).mode).toBe("free");
+
+    const waiting = getTurnStatus([p1, p2], "p1", "p1");
+    expect(waiting.mode).toBe("waiting");
+    expect(waiting.isYourTurn).toBe(false);
+    expect(waiting.label).toContain("Bruno");
+
+    const yourTurn = getTurnStatus([p1, p2], "p2", "p1");
+    expect(yourTurn.mode).toBe("your_turn");
+    expect(yourTurn.isYourTurn).toBe(true);
+    expect(yourTurn.label).toContain("Sua vez");
   });
 });
