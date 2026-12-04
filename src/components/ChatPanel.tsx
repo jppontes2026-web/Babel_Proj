@@ -1,11 +1,10 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { Check, HandHeart, Send, Sparkles, ThumbsDown } from "lucide-react";
+import { Check, Send, Sparkles } from "lucide-react";
 import {
   evaluateMessageForBlock,
   getTurnStatus,
   LANGUAGE_MAP,
   MAX_MESSAGE_LENGTH,
-  MAX_TOWER_BLOCKS,
   PUPPET_MAP,
   shouldTranslateForViewer,
   type BabelMessage,
@@ -21,7 +20,6 @@ interface ChatPanelProps {
   currentParticipantId: string;
   viewerLanguage: LanguageCode;
   currentChallenge: StageChallenge;
-  challengeIndex: number;
   isBonusRound: boolean;
   onlineCount: number;
   lastBlockParticipantId: string | null;
@@ -33,8 +31,6 @@ interface ChatPanelProps {
   loading: boolean;
   sending: boolean;
   onSend: (text: string) => Promise<{ ok: boolean; error?: string }>;
-  onApplaud: (messageId: string) => void;
-  onBoo: (messageId: string) => void;
 }
 
 function formatTime(iso: string): string {
@@ -54,7 +50,6 @@ export function ChatPanel({
   currentParticipantId,
   viewerLanguage,
   currentChallenge,
-  challengeIndex,
   isBonusRound,
   onlineCount,
   lastBlockParticipantId,
@@ -66,8 +61,6 @@ export function ChatPanel({
   loading,
   sending,
   onSend,
-  onApplaud,
-  onBoo,
 }: ChatPanelProps) {
   const [draft, setDraft] = useState("");
   const [inputError, setInputError] = useState<string | null>(null);
@@ -219,26 +212,9 @@ export function ChatPanel({
                 {(() => {
                   const meta = messageMeta[msg.id];
                   if (!meta) return null;
-                  const alreadyApplauded = meta.applaudedBy.includes(currentParticipantId);
-                  const canApplaudPending =
-                    meta.status === "pending_applause" &&
-                    meta.challengeIndex === challengeIndex &&
-                    !isOwn &&
-                    !alreadyApplauded &&
-                    towerBlockCount < MAX_TOWER_BLOCKS;
-                  const canBooPending =
-                    meta.status === "pending_applause" &&
-                    meta.challengeIndex === challengeIndex &&
-                    !isOwn;
-                  const canOvateExtra =
-                    meta.status === "awarded" &&
-                    !isOwn &&
-                    !alreadyApplauded &&
-                    onlineCount >= 3 &&
-                    towerBlockCount < MAX_TOWER_BLOCKS;
 
                   return (
-                    <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-1.5">
+                    <div className="mt-2 flex flex-wrap items-center gap-2 border-t border-border/60 pt-1.5">
                       {meta.status === "chat_only" && (
                         <span className="text-[11px] text-muted-foreground">
                           Só conversa · {meta.reason ?? "não pontuou"}
@@ -268,39 +244,8 @@ export function ChatPanel({
 
                       {meta.status === "booed" && (
                         <span className="text-[11px] text-muted-foreground">
-                          Vaiada · rodada avançada sem pontuar
+                          Vaiada · perdeu a vez; próximo jogador, sem pontuar
                         </span>
-                      )}
-
-                      {(canApplaudPending || canOvateExtra || canBooPending) && (
-                        <div className="flex flex-wrap gap-2">
-                          {(canApplaudPending || canOvateExtra) && (
-                            <button
-                              type="button"
-                              onClick={() => onApplaud(msg.id)}
-                              className="label-noir inline-flex cursor-pointer items-center gap-1.5 border border-noir-gold/80 bg-noir-gold/15 px-2.5 py-1 text-[10px] text-noir-gold transition-colors hover:bg-noir-gold hover:text-background"
-                            >
-                              <HandHeart className="h-3 w-3" aria-hidden="true" />
-                              <span>
-                                {canApplaudPending
-                                  ? meta.isBonus
-                                    ? "Aplaudir (+2 blocos)"
-                                    : "Aplaudir (+1 bloco)"
-                                  : "Ovacionar (+1 bônus)"}
-                              </span>
-                            </button>
-                          )}
-                          {canBooPending && (
-                            <button
-                              type="button"
-                              onClick={() => onBoo(msg.id)}
-                              className="label-noir inline-flex cursor-pointer items-center gap-1.5 border border-border px-2.5 py-1 text-[10px] text-muted-foreground transition-colors hover:border-noir-red hover:text-noir-red"
-                            >
-                              <ThumbsDown className="h-3 w-3" aria-hidden="true" />
-                              <span>Vaiar · próxima rodada</span>
-                            </button>
-                          )}
-                        </div>
                       )}
                     </div>
                   );

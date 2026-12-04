@@ -170,6 +170,14 @@ export function RoomScreen({
                 participants={room.onlineParticipants}
                 currentParticipantId={participant.id}
                 viewerLanguage={participant.language}
+                messages={room.messages}
+                messageMeta={room.messageMeta}
+                onApplaud={(messageId) => {
+                  void room.applaudMessage(messageId);
+                }}
+                onBoo={(messageId) => {
+                  void room.booMessage(messageId);
+                }}
                 towerBlocks={room.towerBlocks}
                 latestBlockId={room.latestBlockId}
                 activeSpeech={room.activeSpeech}
@@ -203,7 +211,6 @@ export function RoomScreen({
               currentParticipantId={participant.id}
               viewerLanguage={participant.language}
               currentChallenge={room.currentChallenge}
-              challengeIndex={room.challengeIndex}
               isBonusRound={room.isBonusRound}
               onlineCount={room.onlineParticipants.length}
               lastBlockParticipantId={room.lastBlockParticipantId}
@@ -215,12 +222,6 @@ export function RoomScreen({
               loading={room.loadingRoom}
               sending={room.sending}
               onSend={room.sendMessage}
-              onApplaud={(messageId) => {
-                void room.applaudMessage(messageId);
-              }}
-              onBoo={(messageId) => {
-                void room.booMessage(messageId);
-              }}
             />
           </div>
         </div>

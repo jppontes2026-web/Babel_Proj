@@ -728,11 +728,16 @@ export function useBabelRoom(participant: ParticipantSession) {
         { event: "message_boo" },
         (message) => {
           const data = message["payload"] as
-            | { messageId?: unknown; nextChallengeIndex?: unknown }
+            | {
+                messageId?: unknown;
+                nextChallengeIndex?: unknown;
+                lastBlockParticipantId?: unknown;
+              }
             | undefined;
           if (
             typeof data?.messageId !== "string" ||
-            typeof data.nextChallengeIndex !== "number"
+            typeof data.nextChallengeIndex !== "number" ||
+            typeof data.lastBlockParticipantId !== "string"
           ) {
             return;
           }
@@ -743,6 +748,8 @@ export function useBabelRoom(participant: ParticipantSession) {
             return;
           }
 
+          lastBlockParticipantRef.current = data.lastBlockParticipantId;
+          setLastBlockParticipantId(data.lastBlockParticipantId);
           setMessageMeta((prev) => {
             const current = prev[messageId];
             if (current?.status === "awarded" || current?.status === "booed") return prev;
@@ -1376,6 +1383,8 @@ export function useBabelRoom(participant: ParticipantSession) {
 
       const nextChallengeIndex = challengeIndexRef.current + 1;
       const nextChallenge = getChallengeForIndex(nextChallengeIndex);
+      lastBlockParticipantRef.current = msg.participant_id;
+      setLastBlockParticipantId(msg.participant_id);
       const updatedMeta: MessageBlockMeta = {
         ...meta,
         status: "booed",
@@ -1405,7 +1414,11 @@ export function useBabelRoom(participant: ParticipantSession) {
         await dbChannelRef.current?.send({
           type: "broadcast",
           event: "message_boo",
-          payload: { messageId, nextChallengeIndex },
+          payload: {
+            messageId,
+            nextChallengeIndex,
+            lastBlockParticipantId: msg.participant_id,
+          },
         });
       } catch {
         // The local round still advances if the broadcast is unavailable.

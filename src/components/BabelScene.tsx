@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Sparkles } from "lucide-react";
+import { HandHeart, Sparkles, ThumbsDown } from "lucide-react";
 import {
   computeParticipantScores,
   getTurnStatus,
@@ -7,18 +7,23 @@ import {
   MAX_TOWER_BLOCKS,
   PUPPET_MAP,
   TOWER_SLOTS,
+  type BabelMessage,
   type LanguageCode,
   type ParticipantSession,
   type StageChallenge,
   type TowerBlock,
 } from "@/lib/babel";
-import type { ActiveSpeech } from "@/hooks/useBabelRoom";
+import type { ActiveSpeech, MessageBlockMeta } from "@/hooks/useBabelRoom";
 import { PuppetFigure, PuppetHeadAvatar, type RigMotionState } from "./PuppetAvatar";
 
 interface BabelSceneProps {
   participants: ParticipantSession[];
   currentParticipantId: string;
   viewerLanguage: LanguageCode;
+  messages: BabelMessage[];
+  messageMeta: Record<string, MessageBlockMeta>;
+  onApplaud: (messageId: string) => void;
+  onBoo: (messageId: string) => void;
   towerBlocks: TowerBlock[];
   latestBlockId: string | null;
   activeSpeech: ActiveSpeech | null;
@@ -54,6 +59,10 @@ export function BabelScene({
   participants,
   currentParticipantId,
   viewerLanguage,
+  messages,
+  messageMeta,
+  onApplaud,
+  onBoo,
   towerBlocks,
   latestBlockId,
   activeSpeech,
@@ -73,6 +82,19 @@ export function BabelScene({
     .slice(0, MAX_TOWER_BLOCKS);
   const scores = computeParticipantScores(participants, orderedBlocks);
   const turnStatus = getTurnStatus(participants, currentParticipantId, lastBlockParticipantId);
+  const voteMessages = messages.filter((message) => {
+    const meta = messageMeta[message.id];
+    if (meta?.status === "pending_applause") {
+      return meta.challengeIndex === challengeIndex;
+    }
+    return (
+      meta?.status === "awarded" &&
+      participants.length >= 3 &&
+      message.participant_id !== currentParticipantId &&
+      !meta.applaudedBy.includes(currentParticipantId) &&
+      towerBlocks.length < MAX_TOWER_BLOCKS
+    );
+  });
 
   // Multi-phase bipedal walk -> gesture -> walk-back controller
   const [walkState, setWalkState] = useState<{
@@ -231,6 +253,83 @@ export function BabelScene({
             </span>
           </div>
         </>
+      )}
+
+      {voteMessages.length > 0 && !isCapped && (
+        <section
+          aria-label="Aplausos e vaias do palco"
+          className="border-b border-border bg-card/70 px-3 py-3 sm:px-4"
+        >
+          <div className="mb-2 flex flex-wrap items-baseline justify-between gap-1">
+            <h2 className="label-noir text-foreground">Decisão do palco</h2>
+            <p className="text-[11px] text-muted-foreground">
+              Vaia não pontua e passa a vez ao próximo jogador.
+            </p>
+          </div>
+          <div className="space-y-2">
+            {voteMessages.map((message) => {
+              const meta = messageMeta[message.id];
+              if (!meta) return null;
+              const isOwn = message.participant_id === currentParticipantId;
+              const hasAlreadyApplauded = meta.applaudedBy.includes(currentParticipantId);
+              const translated =
+                message.source_language === viewerLanguage
+                  ? message.original_text
+                  : translations[message.id]?.[viewerLanguage] ?? message.original_text;
+
+              return (
+                <article
+                  key={message.id}
+                  className="flex flex-col gap-2 border border-border bg-background px-3 py-2 sm:flex-row sm:items-center sm:justify-between"
+                >
+                  <div className="min-w-0">
+                    <p className="label-noir text-[10px] text-muted-foreground">
+                      {message.sender?.display_name ?? "Visitante"}
+                      {isOwn ? " · sua fala" : ""}
+                    </p>
+                    <p className="break-words text-sm text-foreground">{translated}</p>
+                  </div>
+                  {meta.status === "pending_applause" &&
+                    (isOwn ? (
+                      <span className="shrink-0 text-[11px] text-muted-foreground">
+                        Aguardando a decisão da sala
+                      </span>
+                    ) : (
+                      <div className="flex shrink-0 flex-wrap gap-2">
+                        <button
+                          type="button"
+                          onClick={() => onApplaud(message.id)}
+                          disabled={hasAlreadyApplauded}
+                          className="label-noir inline-flex cursor-pointer items-center gap-1.5 border border-noir-gold/80 bg-noir-gold/15 px-2.5 py-1.5 text-[10px] text-noir-gold transition-colors hover:bg-noir-gold hover:text-background disabled:cursor-not-allowed disabled:opacity-50"
+                        >
+                          <HandHeart className="h-3 w-3" aria-hidden="true" />
+                          {meta.isBonus ? "Aplaudir (+2)" : "Aplaudir (+1)"}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => onBoo(message.id)}
+                          className="label-noir inline-flex cursor-pointer items-center gap-1.5 border border-border px-2.5 py-1.5 text-[10px] text-muted-foreground transition-colors hover:border-noir-red hover:text-noir-red"
+                        >
+                          <ThumbsDown className="h-3 w-3" aria-hidden="true" />
+                          Vaiar · passa a vez
+                        </button>
+                      </div>
+                    ))}
+                  {meta.status === "awarded" && (
+                    <button
+                      type="button"
+                      onClick={() => onApplaud(message.id)}
+                      className="label-noir inline-flex shrink-0 cursor-pointer items-center gap-1.5 border border-noir-gold/80 bg-noir-gold/15 px-2.5 py-1.5 text-[10px] text-noir-gold transition-colors hover:bg-noir-gold hover:text-background"
+                    >
+                      <HandHeart className="h-3 w-3" aria-hidden="true" />
+                      Ovacionar (+1 bônus)
+                    </button>
+                  )}
+                </article>
+              );
+            })}
+          </div>
+        </section>
       )}
 
       {/* Pure minimalist dark ink stage */}
