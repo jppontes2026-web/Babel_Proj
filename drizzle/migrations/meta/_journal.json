@@ -1,0 +1,13 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1795824721785,
+      "tag": "0000_create_torre_de_babel_schema",
+      "breakpoints": true
+    }
+  ]
+}

@@ -1,0 +1,209 @@
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { Send } from "lucide-react";
+import {
+  LANGUAGE_MAP,
+  MAX_MESSAGE_LENGTH,
+  PUPPET_MAP,
+  shouldTranslateForViewer,
+  type BabelMessage,
+  type LanguageCode,
+} from "@/lib/babel";
+
+interface ChatPanelProps {
+  messages: BabelMessage[];
+  currentParticipantId: string;
+  viewerLanguage: LanguageCode;
+  translations: Record<string, Partial<Record<LanguageCode, string>>>;
+  pendingIds: Set<string>;
+  failedIds: Set<string>;
+  loading: boolean;
+  sending: boolean;
+  onSend: (text: string) => Promise<{ ok: boolean; error?: string }>;
+}
+
+function formatTime(iso: string): string {
+  try {
+    return new Date(iso).toLocaleTimeString("pt-BR", {
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+  } catch {
+    return "";
+  }
+}
+
+export function ChatPanel({
+  messages,
+  currentParticipantId,
+  viewerLanguage,
+  translations,
+  pendingIds,
+  failedIds,
+  loading,
+  sending,
+  onSend,
+}: ChatPanelProps) {
+  const [draft, setDraft] = useState("");
+  const [inputError, setInputError] = useState<string | null>(null);
+  const bottomRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    bottomRef.current?.scrollIntoView({ behavior: "auto" });
+  }, [messages.length]);
+
+  async function handleSubmit(e: FormEvent) {
+    e.preventDefault();
+    if (sending) return;
+    const result = await onSend(draft);
+    if (result.ok) {
+      setDraft("");
+      setInputError(null);
+    } else {
+      setInputError(result.error ?? "Não foi possível enviar.");
+    }
+  }
+
+  const viewerLangMeta = LANGUAGE_MAP[viewerLanguage];
+
+  return (
+    <section
+      aria-label="Chat em tempo real"
+      className="noir-panel flex h-[calc(100vh-11.5rem)] min-h-[420px] flex-col lg:h-[calc(100vh-6.5rem)]"
+    >
+      {/* Panel header */}
+      <div className="flex items-center justify-between border-b border-border px-4 py-2.5">
+        <span className="label-noir text-foreground">Chat ao Vivo</span>
+        <span className="label-noir text-muted-foreground">
+          {viewerLangMeta.labelPt}
+        </span>
+      </div>
+
+      {/* Messages feed */}
+      <div className="flex-1 space-y-3 overflow-y-auto px-4 py-4">
+        {loading ? (
+          <p className="py-8 text-center text-sm text-muted-foreground">
+            Carregando histórico da sala…
+          </p>
+        ) : messages.length === 0 ? (
+          <div className="border border-dashed border-border px-4 py-8 text-center">
+            <p className="font-display text-xl text-foreground">O palco está em silêncio</p>
+            <p className="mt-1.5 text-xs text-muted-foreground">
+              Envie a primeira mensagem. Cada fala aciona seu personagem no palco e ergue um bloco colorido na torre.
+            </p>
+          </div>
+        ) : (
+          messages.map((msg) => {
+            const isOwn = msg.participant_id === currentParticipantId;
+            const sourceMeta = LANGUAGE_MAP[msg.source_language];
+            const senderPuppet = msg.sender?.puppet ? PUPPET_MAP[msg.sender.puppet] : null;
+            const senderColor = senderPuppet?.cssVar ?? sourceMeta.cssVar;
+            const needsTranslation =
+              !isOwn && shouldTranslateForViewer(msg.source_language, viewerLanguage);
+            const translatedText = translations[msg.id]?.[viewerLanguage];
+            const isPending = needsTranslation && !translatedText && pendingIds.has(msg.id);
+            const hasFailed = needsTranslation && !translatedText && failedIds.has(msg.id);
+
+            return (
+              <article
+                key={msg.id}
+                className={`border bg-background/85 px-3.5 py-2.5 ${
+                  isOwn ? "border-noir-gold/60" : "border-border"
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex min-w-0 items-center gap-2">
+                    <span
+                      className="h-2.5 w-2.5 shrink-0"
+                      style={{ backgroundColor: senderColor }}
+                      aria-hidden="true"
+                    />
+                    <span className="truncate text-xs font-semibold text-foreground">
+                      {msg.sender?.display_name ?? "Visitante"}
+                      {isOwn ? " (Você)" : ""}
+                    </span>
+                    {senderPuppet && (
+                      <span className="label-noir text-muted-foreground">
+                        {senderPuppet.name}
+                      </span>
+                    )}
+                  </div>
+                  <time className="shrink-0 text-[11px] text-muted-foreground">
+                    {formatTime(msg.created_at)}
+                  </time>
+                </div>
+
+                {needsTranslation ? (
+                  <div className="mt-1.5 space-y-1.5">
+                    {translatedText ? (
+                      <p className="break-words text-sm leading-relaxed text-foreground">
+                        {translatedText}
+                      </p>
+                    ) : isPending ? (
+                      <p className="text-xs italic text-noir-gold">
+                        Traduzindo para {viewerLangMeta.labelPt}…
+                      </p>
+                    ) : hasFailed ? (
+                      <p className="text-xs text-muted-foreground">
+                        Tradução indisponível no momento — exibindo original.
+                      </p>
+                    ) : (
+                      <p className="text-xs italic text-muted-foreground">
+                        Preparando tradução…
+                      </p>
+                    )}
+                    <p className="break-words border-t border-border/70 pt-1.5 text-xs text-muted-foreground">
+                      <span className="label-noir mr-1.5 text-muted-foreground/80">
+                        Original ({sourceMeta.code}):
+                      </span>
+                      {msg.original_text}
+                    </p>
+                  </div>
+                ) : (
+                  <p className="mt-1.5 break-words text-sm leading-relaxed text-foreground">
+                    {msg.original_text}
+                  </p>
+                )}
+              </article>
+            );
+          })
+        )}
+        <div ref={bottomRef} />
+      </div>
+
+      {/* Composer */}
+      <form onSubmit={handleSubmit} className="border-t border-border bg-background/80 p-3">
+        {inputError && (
+          <p role="alert" className="mb-2 text-xs text-noir-red">
+            {inputError}
+          </p>
+        )}
+        <div className="flex items-center gap-2">
+          <label htmlFor="babel-chat-input" className="sr-only">
+            Escrever mensagem em {viewerLangMeta.labelPt}
+          </label>
+          <input
+            id="babel-chat-input"
+            type="text"
+            maxLength={MAX_MESSAGE_LENGTH}
+            value={draft}
+            onChange={(e) => {
+              setDraft(e.target.value);
+              if (inputError) setInputError(null);
+            }}
+            placeholder="Escreva sua mensagem…"
+            className="min-w-0 flex-1 border border-border bg-card px-3 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus:border-noir-gold focus:outline-none"
+          />
+          <button
+            type="submit"
+            disabled={sending || draft.trim().length === 0}
+            aria-label="Enviar mensagem"
+            className="label-noir inline-flex shrink-0 cursor-pointer items-center gap-1.5 border border-noir-red bg-noir-red px-4 py-2.5 text-primary-foreground transition-colors hover:bg-noir-red/90 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            <Send className="h-3.5 w-3.5" aria-hidden="true" />
+            <span className="hidden sm:inline">Enviar</span>
+          </button>
+        </div>
+      </form>
+    </section>
+  );
+}
