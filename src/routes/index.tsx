@@ -42,7 +42,10 @@ function Index() {
   const [session, setSession] = useState<ParticipantSession | null>(null);
   const [musicPrimed, setMusicPrimed] = useState(false);
   const [musicMuted, setMusicMuted] = useState(false);
+<<<<<<< HEAD
   const [victoryActive, setVictoryActive] = useState(false);
+=======
+>>>>>>> 99167cafd868a760858b12c920027c14c2391a11
   const musicRef = useRef<BackgroundMusicHandle | null>(null);
 
   useEffect(() => {
@@ -92,7 +95,10 @@ function Index() {
   }
 
   function handleLeave() {
+<<<<<<< HEAD
     setVictoryActive(false);
+=======
+>>>>>>> 99167cafd868a760858b12c920027c14c2391a11
     setMusicPrimed(false);
     musicRef.current?.pause();
     clearSavedParticipant();
@@ -115,7 +121,11 @@ function Index() {
       <BackgroundMusicPlayer
         ref={musicRef}
         videoId={BACKGROUND_MUSIC_YOUTUBE_ID}
+<<<<<<< HEAD
         active={(Boolean(session) || musicPrimed) && !victoryActive}
+=======
+        active={Boolean(session) || musicPrimed}
+>>>>>>> 99167cafd868a760858b12c920027c14c2391a11
         muted={musicMuted}
       />
       {!session ? (
@@ -129,7 +139,10 @@ function Index() {
           participant={session}
           musicMuted={musicMuted}
           onToggleMusicMute={() => setMusicMuted((m) => !m)}
+<<<<<<< HEAD
           onVictoryChange={setVictoryActive}
+=======
+>>>>>>> 99167cafd868a760858b12c920027c14c2391a11
           onLeave={handleLeave}
         />
       )}

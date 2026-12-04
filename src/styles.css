@@ -89,6 +89,10 @@
   --color-puppet-corvo: var(--puppet-corvo);
   --color-puppet-dama: var(--puppet-dama);
   --color-puppet-relojoeiro: var(--puppet-relojoeiro);
+<<<<<<< HEAD
+=======
+  --color-puppet-frankenstein: var(--puppet-frankenstein);
+>>>>>>> 99167cafd868a760858b12c920027c14c2391a11
 }
 
 :root {
@@ -150,6 +154,10 @@
   --puppet-corvo: oklch(0.56 0.15 304);        /* #8758B0 Violeta noturno */
   --puppet-dama: oklch(0.558 0.215 26);        /* #D62828 Carmesim */
   --puppet-relojoeiro: oklch(0.768 0.155 82);  /* #E0A526 Latão dourado */
+<<<<<<< HEAD
+=======
+  --puppet-frankenstein: oklch(0.63 0.15 148); /* #3EA35D Verde clássico */
+>>>>>>> 99167cafd868a760858b12c920027c14c2391a11
 }
 
 @layer base {
@@ -416,6 +424,7 @@
   animation: gesture-jump-shadow 1.15s ease-in-out 2;
 }
 
+<<<<<<< HEAD
 @keyframes celebrate-root {
   0%, 100% { transform: translateY(0px); }
   20% { transform: translateY(3px); }
@@ -504,6 +513,8 @@
   animation: winner-spotlight-in 0.45s ease-out 0.52s both;
 }
 
+=======
+>>>>>>> 99167cafd868a760858b12c920027c14c2391a11
 .tower-block-enter {
   animation: block-drop 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
@@ -529,9 +540,12 @@
   .rig-root,
   .rig-legs,
   .rig-shadow,
+<<<<<<< HEAD
   .curtain-panel-left,
   .curtain-panel-right,
   .winner-spotlight-enter,
+=======
+>>>>>>> 99167cafd868a760858b12c920027c14c2391a11
   .tower-block-enter,
   .speech-balloon-enter,
   .tower-crown-pulse {

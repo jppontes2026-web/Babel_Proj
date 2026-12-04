@@ -1,18 +1,30 @@
+<<<<<<< HEAD
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { LogOut, Send, Volume2, VolumeX } from "lucide-react";
 import {
   computeParticipantScores,
   computeWinner,
+=======
+import { useState, type FormEvent } from "react";
+import { LogOut, Send, Volume2, VolumeX } from "lucide-react";
+import {
+>>>>>>> 99167cafd868a760858b12c920027c14c2391a11
   MAX_MESSAGE_LENGTH,
   PUPPET_MAP,
   type ParticipantSession,
 } from "@/lib/babel";
+<<<<<<< HEAD
 import { playVictorySound } from "@/lib/sound";
+=======
+>>>>>>> 99167cafd868a760858b12c920027c14c2391a11
 import { useBabelRoom } from "@/hooks/useBabelRoom";
 import { BabelScene } from "./BabelScene";
 import { ChatPanel } from "./ChatPanel";
 import { ParticipantsPanel } from "./ParticipantsPanel";
+<<<<<<< HEAD
 import { WinnerOverlay } from "./WinnerOverlay";
+=======
+>>>>>>> 99167cafd868a760858b12c920027c14c2391a11
 
 type MobileTab = "cena" | "chat" | "participantes";
 
@@ -20,7 +32,10 @@ interface RoomScreenProps {
   participant: ParticipantSession;
   musicMuted: boolean;
   onToggleMusicMute: () => void;
+<<<<<<< HEAD
   onVictoryChange?: (active: boolean) => void;
+=======
+>>>>>>> 99167cafd868a760858b12c920027c14c2391a11
   onLeave: () => void;
 }
 
@@ -28,13 +43,17 @@ export function RoomScreen({
   participant,
   musicMuted,
   onToggleMusicMute,
+<<<<<<< HEAD
   onVictoryChange,
+=======
+>>>>>>> 99167cafd868a760858b12c920027c14c2391a11
   onLeave,
 }: RoomScreenProps) {
   const [mobileTab, setMobileTab] = useState<MobileTab>("cena");
   const [quickDraft, setQuickDraft] = useState("");
   const room = useBabelRoom(participant);
   const viewerPuppet = PUPPET_MAP[participant.puppet];
+<<<<<<< HEAD
   const winner = computeWinner(room.onlineParticipants, room.towerBlocks);
   const scores = computeParticipantScores(room.onlineParticipants, room.towerBlocks);
   const victoryPlayedRef = useRef(false);
@@ -57,6 +76,8 @@ export function RoomScreen({
       onVictoryChange?.(false);
     };
   }, [onVictoryChange]);
+=======
+>>>>>>> 99167cafd868a760858b12c920027c14c2391a11
 
   async function handleQuickSend(e: FormEvent) {
     e.preventDefault();
@@ -244,6 +265,7 @@ export function RoomScreen({
           </div>
         </div>
       </main>
+<<<<<<< HEAD
 
       {winner && (
         <WinnerOverlay
@@ -260,6 +282,8 @@ export function RoomScreen({
           }}
         />
       )}
+=======
+>>>>>>> 99167cafd868a760858b12c920027c14c2391a11
     </div>
   );
 }

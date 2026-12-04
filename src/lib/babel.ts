@@ -60,6 +60,10 @@ export const PUPPET_IDS = [
   "corvo",
   "dama",
   "relojoeiro",
+<<<<<<< HEAD
+=======
+  "frankenstein",
+>>>>>>> 99167cafd868a760858b12c920027c14c2391a11
 ] as const;
 export type PuppetId = (typeof PUPPET_IDS)[number];
 
@@ -95,6 +99,15 @@ export const PUPPETS: readonly PuppetMeta[] = [
     subtitle: "Monóculo de latão e engrenagem",
     cssVar: "var(--puppet-relojoeiro)",
   },
+<<<<<<< HEAD
+=======
+  {
+    id: "frankenstein",
+    name: "Frankenstein",
+    subtitle: "Cabeça chata, parafusos e cicatriz",
+    cssVar: "var(--puppet-frankenstein)",
+  },
+>>>>>>> 99167cafd868a760858b12c920027c14c2391a11
 ] as const;
 
 export const PUPPET_MAP: Record<PuppetId, PuppetMeta> = PUPPETS.reduce(
@@ -124,8 +137,11 @@ export interface ParticipantSession {
   language: LanguageCode;
   puppet: PuppetId;
   joined_at: string;
+<<<<<<< HEAD
   fresh_tower?: boolean;
   tower_since?: string;
+=======
+>>>>>>> 99167cafd868a760858b12c920027c14c2391a11
 }
 
 export interface BabelMessage {
@@ -149,7 +165,10 @@ export interface TowerBlock {
   message_id: string;
   language: LanguageCode;
   puppet?: PuppetId;
+<<<<<<< HEAD
   participant_id?: string;
+=======
+>>>>>>> 99167cafd868a760858b12c920027c14c2391a11
   position: number;
   created_at: string;
 }
@@ -226,6 +245,7 @@ export function shouldResetRoomOnLeave(
   return !onlineParticipantIds.some((id) => id !== leavingParticipantId);
 }
 
+<<<<<<< HEAD
 export function shouldResetRoomOnJoin(
   onlineParticipantIds: readonly string[],
 ): boolean {
@@ -328,6 +348,8 @@ export function computeWinner(
   };
 }
 
+=======
+>>>>>>> 99167cafd868a760858b12c920027c14c2391a11
 export interface TowerSlot {
   position: number;
   x: number;
@@ -388,7 +410,11 @@ const SESSION_STORAGE_KEY = "torre_de_babel_participant_v1";
 export function loadSavedParticipant(): ParticipantSession | null {
   if (typeof window === "undefined") return null;
   try {
+<<<<<<< HEAD
     const raw = window.sessionStorage.getItem(SESSION_STORAGE_KEY);
+=======
+    const raw = window.localStorage.getItem(SESSION_STORAGE_KEY);
+>>>>>>> 99167cafd868a760858b12c920027c14c2391a11
     if (!raw) return null;
     const parsed = JSON.parse(raw) as Partial<ParticipantSession>;
     if (
@@ -401,6 +427,7 @@ export function loadSavedParticipant(): ParticipantSession | null {
       isPuppetId(parsed.puppet) &&
       typeof parsed.joined_at === "string"
     ) {
+<<<<<<< HEAD
       return {
         id: parsed.id,
         room_id: parsed.room_id,
@@ -413,6 +440,9 @@ export function loadSavedParticipant(): ParticipantSession | null {
           ? { tower_since: parsed.tower_since }
           : {}),
       };
+=======
+      return parsed as ParticipantSession;
+>>>>>>> 99167cafd868a760858b12c920027c14c2391a11
     }
     return null;
   } catch {
@@ -423,7 +453,11 @@ export function loadSavedParticipant(): ParticipantSession | null {
 export function saveParticipant(session: ParticipantSession): void {
   if (typeof window === "undefined") return;
   try {
+<<<<<<< HEAD
     window.sessionStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(session));
+=======
+    window.localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(session));
+>>>>>>> 99167cafd868a760858b12c920027c14c2391a11
   } catch {
     // ignore storage quota errors
   }
@@ -432,7 +466,11 @@ export function saveParticipant(session: ParticipantSession): void {
 export function clearSavedParticipant(): void {
   if (typeof window === "undefined") return;
   try {
+<<<<<<< HEAD
     window.sessionStorage.removeItem(SESSION_STORAGE_KEY);
+=======
+    window.localStorage.removeItem(SESSION_STORAGE_KEY);
+>>>>>>> 99167cafd868a760858b12c920027c14c2391a11
   } catch {
     // ignore
   }

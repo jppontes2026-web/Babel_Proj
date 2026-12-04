@@ -6,6 +6,7 @@ import {
   PUPPET_IDS,
   PUPPET_MAP,
   TOWER_SLOTS,
+<<<<<<< HEAD
   clearSavedParticipant,
   computeParticipantScores,
   computeWinner,
@@ -15,16 +16,28 @@ import {
   saveParticipant,
   shouldAddTowerBlock,
   shouldResetRoomOnJoin,
+=======
+  getCrossLanguageTargets,
+  isPuppetId,
+  shouldAddTowerBlock,
+>>>>>>> 99167cafd868a760858b12c920027c14c2391a11
   shouldResetRoomOnLeave,
   shouldTranslateForViewer,
   validateDisplayName,
   validateMessageText,
+<<<<<<< HEAD
   type ParticipantSession,
   type TowerBlock,
 } from "@/lib/babel";
 
 describe("Torre de Babel domain rules", () => {
   it("supports Portuguese as default language and 4 distinct colored puppets", () => {
+=======
+} from "@/lib/babel";
+
+describe("Torre de Babel domain rules", () => {
+  it("supports Portuguese as default language and 5 distinct colored puppets including frankenstein", () => {
+>>>>>>> 99167cafd868a760858b12c920027c14c2391a11
     expect(DEFAULT_LANGUAGE).toBe("pt");
     expect(LANGUAGE_CODES).toContain("pt");
     expect(PUPPET_IDS).toEqual([
@@ -32,10 +45,18 @@ describe("Torre de Babel domain rules", () => {
       "corvo",
       "dama",
       "relojoeiro",
+<<<<<<< HEAD
     ]);
     expect(isPuppetId("frankenstein")).toBe(false);
     const uniqueColors = new Set(PUPPET_IDS.map((id) => PUPPET_MAP[id].cssVar));
     expect(uniqueColors.size).toBe(4);
+=======
+      "frankenstein",
+    ]);
+    expect(isPuppetId("frankenstein")).toBe(true);
+    const uniqueColors = new Set(PUPPET_IDS.map((id) => PUPPET_MAP[id].cssVar));
+    expect(uniqueColors.size).toBe(5);
+>>>>>>> 99167cafd868a760858b12c920027c14c2391a11
   });
 
   it("validates participant display names between 1 and 24 trimmed characters", () => {
@@ -78,6 +99,7 @@ describe("Torre de Babel domain rules", () => {
     expect(shouldResetRoomOnLeave("p1", ["p1", "p2"])).toBe(false);
     expect(shouldResetRoomOnLeave("p1", ["p2"])).toBe(false);
   });
+<<<<<<< HEAD
 
   it("resets stale room data on join only when no other participant is online", () => {
     expect(shouldResetRoomOnJoin([])).toBe(true);
@@ -146,4 +168,6 @@ describe("Torre de Babel domain rules", () => {
     expect(winner?.score).toBe(35);
     expect(winner?.isTie).toBe(false);
   });
+=======
+>>>>>>> 99167cafd868a760858b12c920027c14c2391a11
 });

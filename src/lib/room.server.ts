@@ -9,10 +9,13 @@ export interface ResetRoomResult {
  * for a room when the last online participant leaves.
  */
 export async function resetRoomOnServer(roomId: string): Promise<ResetRoomResult> {
+<<<<<<< HEAD
   if (!process.env["SUPABASE_URL"] || !process.env["SUPABASE_SERVICE_ROLE_KEY"]) {
     return { ok: false };
   }
 
+=======
+>>>>>>> 99167cafd868a760858b12c920027c14c2391a11
   const { error: blocksError } = await supabaseAdmin
     .from("tower_blocks")
     .delete()

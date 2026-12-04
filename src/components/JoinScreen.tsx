@@ -1,14 +1,21 @@
 import { useState, type FormEvent } from "react";
+<<<<<<< HEAD
 import { useServerFn } from "@tanstack/react-start";
 import { supabase } from "@/integrations/supabase/client";
 import { resetRoomFn } from "@/lib/room.functions";
+=======
+import { supabase } from "@/integrations/supabase/client";
+>>>>>>> 99167cafd868a760858b12c920027c14c2391a11
 import {
   DEFAULT_LANGUAGE,
   DEFAULT_ROOM_ID,
   MAX_NAME_LENGTH,
   PUPPET_MAP,
   PUPPETS,
+<<<<<<< HEAD
   shouldResetRoomOnJoin,
+=======
+>>>>>>> 99167cafd868a760858b12c920027c14c2391a11
   validateDisplayName,
   type LanguageCode,
   type ParticipantSession,
@@ -16,6 +23,7 @@ import {
 } from "@/lib/babel";
 import { PuppetAvatar } from "./PuppetAvatar";
 
+<<<<<<< HEAD
 interface RoomProbeResult {
   onlineIds: string[];
   anyFreshTower: boolean;
@@ -79,6 +87,8 @@ async function probeOnlineParticipants(roomId: string): Promise<RoomProbeResult 
   });
 }
 
+=======
+>>>>>>> 99167cafd868a760858b12c920027c14c2391a11
 interface JoinScreenProps {
   onJoined: (session: ParticipantSession) => void;
   onJoinStart?: () => void;
@@ -90,7 +100,10 @@ export function JoinScreen({ onJoined, onJoinStart, onJoinAbort }: JoinScreenPro
   const [puppet, setPuppet] = useState<PuppetId>("pierrot");
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+<<<<<<< HEAD
   const runResetRoom = useServerFn(resetRoomFn);
+=======
+>>>>>>> 99167cafd868a760858b12c920027c14c2391a11
 
   const selectedPuppet = PUPPET_MAP[puppet];
 
@@ -106,6 +119,7 @@ export function JoinScreen({ onJoined, onJoinStart, onJoinAbort }: JoinScreenPro
     onJoinStart?.();
 
     try {
+<<<<<<< HEAD
       let freshTower = false;
       let towerSince: string | undefined;
       const probe = await probeOnlineParticipants(DEFAULT_ROOM_ID);
@@ -123,6 +137,8 @@ export function JoinScreen({ onJoined, onJoinStart, onJoinAbort }: JoinScreenPro
         towerSince = probe.earliestTowerSince ?? undefined;
       }
 
+=======
+>>>>>>> 99167cafd868a760858b12c920027c14c2391a11
       const { data, error: insertError } = await supabase
         .from("participants")
         .insert({
@@ -148,8 +164,11 @@ export function JoinScreen({ onJoined, onJoinStart, onJoinAbort }: JoinScreenPro
         language: data.language as LanguageCode,
         puppet: data.puppet as PuppetId,
         joined_at: data.joined_at,
+<<<<<<< HEAD
         ...(freshTower ? { fresh_tower: true } : {}),
         ...(towerSince ? { tower_since: towerSince } : {}),
+=======
+>>>>>>> 99167cafd868a760858b12c920027c14c2391a11
       });
     } catch {
       onJoinAbort?.();
@@ -210,10 +229,17 @@ export function JoinScreen({ onJoined, onJoinStart, onJoinAbort }: JoinScreenPro
             />
           </div>
 
+<<<<<<< HEAD
           {/* Puppet picker (4 cards, each with its own color) */}
           <fieldset>
             <legend className="label-noir text-foreground">Escolha seu personagem</legend>
             <div className="mt-2.5 grid grid-cols-2 gap-3 sm:grid-cols-4">
+=======
+          {/* Puppet picker (5 cards, each with its own color) */}
+          <fieldset>
+            <legend className="label-noir text-foreground">Escolha seu personagem</legend>
+            <div className="mt-2.5 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+>>>>>>> 99167cafd868a760858b12c920027c14c2391a11
               {PUPPETS.map((item) => {
                 const selected = puppet === item.id;
                 return (

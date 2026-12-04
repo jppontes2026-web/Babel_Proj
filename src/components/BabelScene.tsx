@@ -1,6 +1,9 @@
 import { useEffect, useState } from "react";
 import {
+<<<<<<< HEAD
   computeParticipantScores,
+=======
+>>>>>>> 99167cafd868a760858b12c920027c14c2391a11
   LANGUAGE_MAP,
   MAX_TOWER_BLOCKS,
   PUPPET_MAP,
@@ -10,7 +13,11 @@ import {
   type TowerBlock,
 } from "@/lib/babel";
 import type { ActiveSpeech } from "@/hooks/useBabelRoom";
+<<<<<<< HEAD
 import { PuppetFigure, PuppetHeadAvatar, type RigMotionState } from "./PuppetAvatar";
+=======
+import { PuppetFigure, type RigMotionState } from "./PuppetAvatar";
+>>>>>>> 99167cafd868a760858b12c920027c14c2391a11
 
 interface BabelSceneProps {
   participants: ParticipantSession[];
@@ -57,10 +64,13 @@ export function BabelScene({
   const isCapped = towerBlocks.length >= MAX_TOWER_BLOCKS;
   const visibleParticipants = participants.slice(0, STAGE_SPOTS.length);
   const extraCount = Math.max(0, participants.length - STAGE_SPOTS.length);
+<<<<<<< HEAD
   const orderedBlocks = [...towerBlocks]
     .sort((a, b) => a.position - b.position || a.created_at.localeCompare(b.created_at))
     .slice(0, MAX_TOWER_BLOCKS);
   const scores = computeParticipantScores(participants, orderedBlocks);
+=======
+>>>>>>> 99167cafd868a760858b12c920027c14c2391a11
 
   // Multi-phase bipedal walk -> gesture -> walk-back controller
   const [walkState, setWalkState] = useState<{
@@ -200,9 +210,15 @@ export function BabelScene({
             strokeLinejoin="round"
           />
 
+<<<<<<< HEAD
           {/* Placed tower blocks (up to 60) — always stacked sequentially from the bottom base */}
           {orderedBlocks.map((block, index) => {
             const slot = TOWER_SLOTS[index];
+=======
+          {/* Placed tower blocks (up to 60) — hand-inked outline with puppet color fill */}
+          {towerBlocks.slice(0, MAX_TOWER_BLOCKS).map((block) => {
+            const slot = TOWER_SLOTS[block.position - 1];
+>>>>>>> 99167cafd868a760858b12c920027c14c2391a11
             if (!slot) return null;
             const blockColor = block.puppet
               ? PUPPET_MAP[block.puppet].cssVar
@@ -378,6 +394,7 @@ export function BabelScene({
         <div className="pointer-events-none absolute inset-0 noir-vignette" aria-hidden="true" />
       </div>
 
+<<<<<<< HEAD
       {/* Live participant scoreboard at the bottom of the stage */}
       <div
         aria-label="Placar dos participantes"
@@ -415,6 +432,8 @@ export function BabelScene({
         </div>
       </div>
 
+=======
+>>>>>>> 99167cafd868a760858b12c920027c14c2391a11
       {/* Architectural footer caption */}
       <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border px-4 py-2 text-xs text-muted-foreground">
         <span>
