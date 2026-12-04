@@ -493,12 +493,20 @@ export function getChallengeById(id: string | undefined): StageChallenge {
   return STAGE_CHALLENGES.find((c) => c.id === id) ?? STAGE_CHALLENGES[0]!;
 }
 
-export function pickNextChallenge(currentId?: string): StageChallenge {
-  const pool = currentId
-    ? STAGE_CHALLENGES.filter((c) => c.id !== currentId)
-    : [...STAGE_CHALLENGES];
-  const idx = Math.floor(Math.random() * pool.length);
-  return pool[idx] ?? STAGE_CHALLENGES[0]!;
+export function getChallengeForIndex(challengeIndex: number): StageChallenge {
+  const safeIdx = Math.max(0, challengeIndex) % STAGE_CHALLENGES.length;
+  return STAGE_CHALLENGES[safeIdx] ?? STAGE_CHALLENGES[0]!;
+}
+
+export function pickNextChallenge(
+  currentId?: string,
+  nextChallengeIndex?: number,
+): StageChallenge {
+  if (typeof nextChallengeIndex === "number") {
+    return getChallengeForIndex(nextChallengeIndex);
+  }
+  const currentIdx = STAGE_CHALLENGES.findIndex((c) => c.id === currentId);
+  return getChallengeForIndex(currentIdx >= 0 ? currentIdx + 1 : 1);
 }
 
 /**

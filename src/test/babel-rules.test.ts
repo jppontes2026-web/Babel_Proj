@@ -12,6 +12,7 @@ import {
   computeWinner,
   evaluateChallengeMatch,
   evaluateMessageForBlock,
+  getChallengeForIndex,
   getCrossLanguageTargets,
   getTurnStatus,
   isBonusChallengeRound,
@@ -220,6 +221,13 @@ describe("Torre de Babel domain rules", () => {
         currentBlockCount: 1,
       }).eligible,
     ).toBe(true);
+  });
+
+  it("uses the same challenge for a given round index on every device", () => {
+    expect(getChallengeForIndex(0)).toEqual(STAGE_CHALLENGES[0]);
+    expect(getChallengeForIndex(1)).toEqual(STAGE_CHALLENGES[1]);
+    expect(getChallengeForIndex(STAGE_CHALLENGES.length)).toEqual(STAGE_CHALLENGES[0]);
+    expect(getChallengeForIndex(-1)).toEqual(STAGE_CHALLENGES[0]);
   });
 
   it("reports clear turn status across solo, free start, waiting, and active turns", () => {

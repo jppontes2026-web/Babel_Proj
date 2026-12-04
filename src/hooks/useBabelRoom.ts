@@ -5,14 +5,13 @@ import { resetRoomFn } from "@/lib/room.functions";
 import { translateMessageFn } from "@/lib/translate.functions";
 import {
   evaluateMessageForBlock,
-  getChallengeById,
+  getChallengeForIndex,
   getCrossLanguageTargets,
   isBonusChallengeRound,
   isLanguageCode,
   isPuppetId,
   MAX_MESSAGES_HISTORY,
   MAX_TOWER_BLOCKS,
-  pickNextChallenge,
   pickRandomGesture,
   shouldResetRoomOnLeave,
   shouldTranslateForViewer,
@@ -28,7 +27,7 @@ import {
 } from "@/lib/babel";
 
 export interface MessageBlockMeta {
-  status: "chat_only" | "pending_applause" | "awarded";
+  status: "chat_only" | "pending_applause" | "awarded" | "booed";
   reason?: string | null;
   applaudedBy: string[];
   blocksAwarded: number;
@@ -510,7 +509,10 @@ export function useBabelRoom(participant: ParticipantSession) {
           setLatestBlockId(null);
           setActiveSpeech(null);
           setMessageMeta({});
+          lastBlockParticipantRef.current = null;
           setLastBlockParticipantId(null);
+          challengeIndexRef.current = 0;
+          challengeRef.current = STAGE_CHALLENGES[0]!;
           setChallengeIndex(0);
           setCurrentChallenge(STAGE_CHALLENGES[0]!);
           messagePuppetRef.current.clear();
@@ -562,11 +564,14 @@ export function useBabelRoom(participant: ParticipantSession) {
             lastBlockParticipantRef.current === null &&
             typeof data.lastBlockParticipantId === "string";
 
+          if (data.challengeIndex >= challengeIndexRef.current) {
+            const syncedChallenge = getChallengeForIndex(data.challengeIndex);
+            challengeRef.current = syncedChallenge;
+            challengeIndexRef.current = data.challengeIndex;
+            if (isNewerIndex) setChallengeIndex(data.challengeIndex);
+            setCurrentChallenge(syncedChallenge);
+          }
           if (isNewerIndex || isSameIndexWithTurnUpdate) {
-            setChallengeIndex(data.challengeIndex);
-            if (typeof data.challengeId === "string") {
-              setCurrentChallenge(getChallengeById(data.challengeId));
-            }
             if (
               typeof data.lastBlockParticipantId === "string" ||
               data.lastBlockParticipantId === null
@@ -604,23 +609,28 @@ export function useBabelRoom(participant: ParticipantSession) {
           const status =
             data.status === "chat_only" ||
             data.status === "pending_applause" ||
-            data.status === "awarded"
+            data.status === "awarded" ||
+            data.status === "booed"
               ? data.status
               : "chat_only";
           const msgId = data.messageId;
           setMessageMeta((prev) => ({
             ...prev,
-            [msgId]: {
-              status,
-              reason: typeof data.reason === "string" ? data.reason : null,
-              applaudedBy: prev[msgId]?.applaudedBy ?? [],
-              blocksAwarded: prev[msgId]?.blocksAwarded ?? 0,
-              challengeIndex:
-                typeof data.challengeIndex === "number"
-                  ? data.challengeIndex
-                  : challengeIndexRef.current,
-              isBonus: Boolean(data.isBonus),
-            },
+            ...(prev[msgId]?.status === "awarded" || prev[msgId]?.status === "booed"
+              ? {}
+              : {
+                  [msgId]: {
+                    status,
+                    reason: typeof data.reason === "string" ? data.reason : null,
+                    applaudedBy: prev[msgId]?.applaudedBy ?? [],
+                    blocksAwarded: prev[msgId]?.blocksAwarded ?? 0,
+                    challengeIndex:
+                      typeof data.challengeIndex === "number"
+                        ? data.challengeIndex
+                        : challengeIndexRef.current,
+                    isBonus: Boolean(data.isBonus),
+                  },
+                }),
           }));
         },
       )
@@ -664,7 +674,12 @@ export function useBabelRoom(participant: ParticipantSession) {
             typeof data.createdAt === "string" ? data.createdAt : new Date().toISOString();
 
           const existingMeta = messageMetaRef.current[msgId];
-          if (existingMeta?.applaudedBy.includes(byId)) return;
+          if (
+            existingMeta?.status === "booed" ||
+            existingMeta?.applaudedBy.includes(byId)
+          ) {
+            return;
+          }
 
           appendAwardedBlocks(
             msgId,
@@ -699,11 +714,57 @@ export function useBabelRoom(participant: ParticipantSession) {
               typeof data.nextChallengeIndex === "number" &&
               data.nextChallengeIndex > challengeIndexRef.current
             ) {
+              const nextChallenge = getChallengeForIndex(data.nextChallengeIndex);
+              challengeRef.current = nextChallenge;
+              challengeIndexRef.current = data.nextChallengeIndex;
               setChallengeIndex(data.nextChallengeIndex);
-              if (typeof data.nextChallengeId === "string") {
-                setCurrentChallenge(getChallengeById(data.nextChallengeId));
-              }
+              setCurrentChallenge(nextChallenge);
             }
+          }
+        },
+      )
+      .on(
+        "broadcast",
+        { event: "message_boo" },
+        (message) => {
+          const data = message["payload"] as
+            | { messageId?: unknown; nextChallengeIndex?: unknown }
+            | undefined;
+          if (
+            typeof data?.messageId !== "string" ||
+            typeof data.nextChallengeIndex !== "number"
+          ) {
+            return;
+          }
+
+          const messageId = data.messageId;
+          const existingMeta = messageMetaRef.current[messageId];
+          if (existingMeta?.status === "awarded" || existingMeta?.status === "booed") {
+            return;
+          }
+
+          setMessageMeta((prev) => {
+            const current = prev[messageId];
+            if (current?.status === "awarded" || current?.status === "booed") return prev;
+            return {
+              ...prev,
+              [messageId]: {
+                status: "booed",
+                reason: null,
+                applaudedBy: current?.applaudedBy ?? [],
+                blocksAwarded: 0,
+                challengeIndex: current?.challengeIndex ?? challengeIndexRef.current,
+                isBonus: current?.isBonus ?? false,
+              },
+            };
+          });
+
+          if (data.nextChallengeIndex > challengeIndexRef.current) {
+            const nextChallenge = getChallengeForIndex(data.nextChallengeIndex);
+            challengeRef.current = nextChallenge;
+            challengeIndexRef.current = data.nextChallengeIndex;
+            setChallengeIndex(data.nextChallengeIndex);
+            setCurrentChallenge(nextChallenge);
           }
         },
       )
@@ -1119,12 +1180,26 @@ export function useBabelRoom(participant: ParticipantSession) {
               blocksToAdd,
               "main",
             );
+            lastBlockParticipantRef.current = participant.id;
             setLastBlockParticipantId(participant.id);
 
-            const nextChallenge = pickNextChallenge(challengeRef.current.id);
             const nextIndex = activeChallengeIdx + 1;
+            const nextChallenge = getChallengeForIndex(nextIndex);
+            challengeRef.current = nextChallenge;
+            challengeIndexRef.current = nextIndex;
             setCurrentChallenge(nextChallenge);
             setChallengeIndex(nextIndex);
+            void dbChannelRef.current?.send({
+              type: "broadcast",
+              event: "challenge_sync",
+              payload: {
+                challengeId: nextChallenge.id,
+                challengeIndex: nextIndex,
+                lastBlockParticipantId: participant.id,
+                blocks: towerBlocksRef.current,
+                towerSince: towerSinceRef.current,
+              },
+            });
           }
 
           setMessageMeta((prev) => ({
@@ -1187,6 +1262,13 @@ export function useBabelRoom(participant: ParticipantSession) {
 
       const curMeta = messageMetaRef.current[messageId];
       if (curMeta?.status === "chat_only") return;
+      if (curMeta?.status === "booed") return;
+      if (
+        curMeta?.status === "pending_applause" &&
+        curMeta.challengeIndex !== challengeIndexRef.current
+      ) {
+        return;
+      }
       if (curMeta?.applaudedBy.includes(participant.id)) return;
 
       const isFirstApproval = !curMeta || curMeta.status === "pending_applause";
@@ -1198,7 +1280,7 @@ export function useBabelRoom(participant: ParticipantSession) {
       if (blocksToAdd <= 0) return;
 
       const nextChallenge = isFirstApproval
-        ? pickNextChallenge(challengeRef.current.id)
+        ? getChallengeForIndex(challengeIndexRef.current + 1)
         : challengeRef.current;
       const nextChallengeIndex = isFirstApproval
         ? challengeIndexRef.current + 1
@@ -1249,6 +1331,8 @@ export function useBabelRoom(participant: ParticipantSession) {
 
       if (isFirstApproval) {
         setLastBlockParticipantId(msg.participant_id);
+        challengeRef.current = nextChallenge;
+        challengeIndexRef.current = nextChallengeIndex;
         setCurrentChallenge(nextChallenge);
         setChallengeIndex(nextChallengeIndex);
       }
@@ -1275,6 +1359,59 @@ export function useBabelRoom(participant: ParticipantSession) {
       }
     },
     [participant.id, participant.room_id, appendAwardedBlocks],
+  );
+
+  const booMessage = useCallback(
+    async (messageId: string) => {
+      const msg = messagesRef.current.find((message) => message.id === messageId);
+      const meta = messageMetaRef.current[messageId];
+      if (
+        !msg ||
+        msg.participant_id === participant.id ||
+        meta?.status !== "pending_applause" ||
+        meta.challengeIndex !== challengeIndexRef.current
+      ) {
+        return;
+      }
+
+      const nextChallengeIndex = challengeIndexRef.current + 1;
+      const nextChallenge = getChallengeForIndex(nextChallengeIndex);
+      const updatedMeta: MessageBlockMeta = {
+        ...meta,
+        status: "booed",
+        reason: null,
+        blocksAwarded: 0,
+      };
+      messageMetaRef.current = { ...messageMetaRef.current, [messageId]: updatedMeta };
+      setMessageMeta((prev) => {
+        const current = prev[messageId];
+        if (current?.status !== "pending_applause") return prev;
+        return {
+          ...prev,
+          [messageId]: {
+            ...current,
+            status: "booed",
+            reason: null,
+            blocksAwarded: 0,
+          },
+        };
+      });
+      challengeRef.current = nextChallenge;
+      challengeIndexRef.current = nextChallengeIndex;
+      setCurrentChallenge(nextChallenge);
+      setChallengeIndex(nextChallengeIndex);
+
+      try {
+        await dbChannelRef.current?.send({
+          type: "broadcast",
+          event: "message_boo",
+          payload: { messageId, nextChallengeIndex },
+        });
+      } catch {
+        // The local round still advances if the broadcast is unavailable.
+      }
+    },
+    [participant.id],
   );
 
   const restartRound = useCallback(async () => {
@@ -1326,7 +1463,10 @@ export function useBabelRoom(participant: ParticipantSession) {
     setLatestBlockId(null);
     setActiveSpeech(null);
     setMessageMeta({});
+    lastBlockParticipantRef.current = null;
     setLastBlockParticipantId(null);
+    challengeIndexRef.current = 0;
+    challengeRef.current = STAGE_CHALLENGES[0]!;
     setChallengeIndex(0);
     setCurrentChallenge(STAGE_CHALLENGES[0]!);
     messagePuppetRef.current.clear();
@@ -1407,6 +1547,7 @@ export function useBabelRoom(participant: ParticipantSession) {
     restarting,
     sendMessage,
     applaudMessage,
+    booMessage,
     restartRound,
     leaveRoom,
   };

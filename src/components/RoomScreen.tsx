@@ -203,6 +203,7 @@ export function RoomScreen({
               currentParticipantId={participant.id}
               viewerLanguage={participant.language}
               currentChallenge={room.currentChallenge}
+              challengeIndex={room.challengeIndex}
               isBonusRound={room.isBonusRound}
               onlineCount={room.onlineParticipants.length}
               lastBlockParticipantId={room.lastBlockParticipantId}
@@ -216,6 +217,9 @@ export function RoomScreen({
               onSend={room.sendMessage}
               onApplaud={(messageId) => {
                 void room.applaudMessage(messageId);
+              }}
+              onBoo={(messageId) => {
+                void room.booMessage(messageId);
               }}
             />
           </div>
