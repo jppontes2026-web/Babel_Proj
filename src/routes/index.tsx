@@ -18,13 +18,13 @@ import { RoomScreen } from "@/components/RoomScreen";
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "Torre de Babel — Teatro em Tempo Real" },
+      { title: "TORRE CÊNICA — Teatro em Tempo Real" },
       {
         name: "description",
         content:
-          "Entre na sala, escolha seu boneco colorido e converse em tempo real enquanto a Torre de Babel cresce no palco.",
+          "Entre na sala, escolha seu boneco colorido e converse em tempo real enquanto a Torre cresce no palco.",
       },
-      { property: "og:title", content: "Torre de Babel — Teatro em Tempo Real" },
+      { property: "og:title", content: "TORRE CÊNICA — Teatro em Tempo Real" },
       {
         property: "og:description",
         content:
@@ -42,10 +42,7 @@ function Index() {
   const [session, setSession] = useState<ParticipantSession | null>(null);
   const [musicPrimed, setMusicPrimed] = useState(false);
   const [musicMuted, setMusicMuted] = useState(false);
-<<<<<<< HEAD
   const [victoryActive, setVictoryActive] = useState(false);
-=======
->>>>>>> 99167cafd868a760858b12c920027c14c2391a11
   const musicRef = useRef<BackgroundMusicHandle | null>(null);
 
   useEffect(() => {
@@ -95,10 +92,7 @@ function Index() {
   }
 
   function handleLeave() {
-<<<<<<< HEAD
     setVictoryActive(false);
-=======
->>>>>>> 99167cafd868a760858b12c920027c14c2391a11
     setMusicPrimed(false);
     musicRef.current?.pause();
     clearSavedParticipant();
@@ -110,7 +104,7 @@ function Index() {
       <main className="flex min-h-screen items-center justify-center bg-background px-4">
         <div className="text-center">
           <p className="label-noir text-noir-gold">Abrindo as cortinas…</p>
-          <h1 className="font-display mt-2 text-4xl text-foreground">Torre de Babel</h1>
+          <h1 className="font-display mt-2 text-4xl text-foreground">TORRE CÊNICA</h1>
         </div>
       </main>
     );
@@ -121,11 +115,7 @@ function Index() {
       <BackgroundMusicPlayer
         ref={musicRef}
         videoId={BACKGROUND_MUSIC_YOUTUBE_ID}
-<<<<<<< HEAD
         active={(Boolean(session) || musicPrimed) && !victoryActive}
-=======
-        active={Boolean(session) || musicPrimed}
->>>>>>> 99167cafd868a760858b12c920027c14c2391a11
         muted={musicMuted}
       />
       {!session ? (
@@ -139,10 +129,7 @@ function Index() {
           participant={session}
           musicMuted={musicMuted}
           onToggleMusicMute={() => setMusicMuted((m) => !m)}
-<<<<<<< HEAD
           onVictoryChange={setVictoryActive}
-=======
->>>>>>> 99167cafd868a760858b12c920027c14c2391a11
           onLeave={handleLeave}
         />
       )}

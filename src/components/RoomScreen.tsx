@@ -1,30 +1,18 @@
-<<<<<<< HEAD
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { LogOut, Send, Volume2, VolumeX } from "lucide-react";
 import {
   computeParticipantScores,
   computeWinner,
-=======
-import { useState, type FormEvent } from "react";
-import { LogOut, Send, Volume2, VolumeX } from "lucide-react";
-import {
->>>>>>> 99167cafd868a760858b12c920027c14c2391a11
   MAX_MESSAGE_LENGTH,
   PUPPET_MAP,
   type ParticipantSession,
 } from "@/lib/babel";
-<<<<<<< HEAD
 import { playVictorySound } from "@/lib/sound";
-=======
->>>>>>> 99167cafd868a760858b12c920027c14c2391a11
 import { useBabelRoom } from "@/hooks/useBabelRoom";
 import { BabelScene } from "./BabelScene";
 import { ChatPanel } from "./ChatPanel";
 import { ParticipantsPanel } from "./ParticipantsPanel";
-<<<<<<< HEAD
 import { WinnerOverlay } from "./WinnerOverlay";
-=======
->>>>>>> 99167cafd868a760858b12c920027c14c2391a11
 
 type MobileTab = "cena" | "chat" | "participantes";
 
@@ -32,10 +20,7 @@ interface RoomScreenProps {
   participant: ParticipantSession;
   musicMuted: boolean;
   onToggleMusicMute: () => void;
-<<<<<<< HEAD
   onVictoryChange?: (active: boolean) => void;
-=======
->>>>>>> 99167cafd868a760858b12c920027c14c2391a11
   onLeave: () => void;
 }
 
@@ -43,17 +28,13 @@ export function RoomScreen({
   participant,
   musicMuted,
   onToggleMusicMute,
-<<<<<<< HEAD
   onVictoryChange,
-=======
->>>>>>> 99167cafd868a760858b12c920027c14c2391a11
   onLeave,
 }: RoomScreenProps) {
   const [mobileTab, setMobileTab] = useState<MobileTab>("cena");
   const [quickDraft, setQuickDraft] = useState("");
   const room = useBabelRoom(participant);
   const viewerPuppet = PUPPET_MAP[participant.puppet];
-<<<<<<< HEAD
   const winner = computeWinner(room.onlineParticipants, room.towerBlocks);
   const scores = computeParticipantScores(room.onlineParticipants, room.towerBlocks);
   const victoryPlayedRef = useRef(false);
@@ -76,8 +57,6 @@ export function RoomScreen({
       onVictoryChange?.(false);
     };
   }, [onVictoryChange]);
-=======
->>>>>>> 99167cafd868a760858b12c920027c14c2391a11
 
   async function handleQuickSend(e: FormEvent) {
     e.preventDefault();
@@ -99,7 +78,7 @@ export function RoomScreen({
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-3">
           <div className="flex min-w-0 items-baseline gap-3">
             <h1 className="font-display truncate text-base font-normal leading-none tracking-[0.08em] text-foreground sm:text-2xl sm:tracking-[0.14em]">
-              Torre de Babel
+              TORRE CÊNICA
             </h1>
             <span className="label-noir hidden text-muted-foreground sm:inline">
               Sala Principal
@@ -204,6 +183,10 @@ export function RoomScreen({
                 towerBlocks={room.towerBlocks}
                 latestBlockId={room.latestBlockId}
                 activeSpeech={room.activeSpeech}
+                currentChallenge={room.currentChallenge}
+                challengeIndex={room.challengeIndex}
+                isBonusRound={room.isBonusRound}
+                lastBlockParticipantId={room.lastBlockParticipantId}
                 translations={room.translations}
                 pendingIds={room.pendingIds}
                 failedIds={room.failedIds}
@@ -255,17 +238,25 @@ export function RoomScreen({
               messages={room.messages}
               currentParticipantId={participant.id}
               viewerLanguage={participant.language}
+              currentChallenge={room.currentChallenge}
+              isBonusRound={room.isBonusRound}
+              onlineCount={room.onlineParticipants.length}
+              lastBlockParticipantId={room.lastBlockParticipantId}
+              towerBlockCount={room.towerBlocks.length}
+              messageMeta={room.messageMeta}
               translations={room.translations}
               pendingIds={room.pendingIds}
               failedIds={room.failedIds}
               loading={room.loadingRoom}
               sending={room.sending}
               onSend={room.sendMessage}
+              onApplaud={(messageId) => {
+                void room.applaudMessage(messageId);
+              }}
             />
           </div>
         </div>
       </main>
-<<<<<<< HEAD
 
       {winner && (
         <WinnerOverlay
@@ -282,8 +273,6 @@ export function RoomScreen({
           }}
         />
       )}
-=======
->>>>>>> 99167cafd868a760858b12c920027c14c2391a11
     </div>
   );
 }

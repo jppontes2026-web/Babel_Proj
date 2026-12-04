@@ -1,23 +1,18 @@
 import { useEffect, useState } from "react";
+import { Sparkles } from "lucide-react";
 import {
-<<<<<<< HEAD
   computeParticipantScores,
-=======
->>>>>>> 99167cafd868a760858b12c920027c14c2391a11
   LANGUAGE_MAP,
   MAX_TOWER_BLOCKS,
   PUPPET_MAP,
   TOWER_SLOTS,
   type LanguageCode,
   type ParticipantSession,
+  type StageChallenge,
   type TowerBlock,
 } from "@/lib/babel";
 import type { ActiveSpeech } from "@/hooks/useBabelRoom";
-<<<<<<< HEAD
 import { PuppetFigure, PuppetHeadAvatar, type RigMotionState } from "./PuppetAvatar";
-=======
-import { PuppetFigure, type RigMotionState } from "./PuppetAvatar";
->>>>>>> 99167cafd868a760858b12c920027c14c2391a11
 
 interface BabelSceneProps {
   participants: ParticipantSession[];
@@ -26,6 +21,10 @@ interface BabelSceneProps {
   towerBlocks: TowerBlock[];
   latestBlockId: string | null;
   activeSpeech: ActiveSpeech | null;
+  currentChallenge: StageChallenge;
+  challengeIndex: number;
+  isBonusRound: boolean;
+  lastBlockParticipantId: string | null;
   translations: Record<string, Partial<Record<LanguageCode, string>>>;
   pendingIds: Set<string>;
   failedIds: Set<string>;
@@ -57,6 +56,10 @@ export function BabelScene({
   towerBlocks,
   latestBlockId,
   activeSpeech,
+  currentChallenge,
+  challengeIndex,
+  isBonusRound,
+  lastBlockParticipantId,
   translations,
   pendingIds,
   failedIds,
@@ -64,13 +67,10 @@ export function BabelScene({
   const isCapped = towerBlocks.length >= MAX_TOWER_BLOCKS;
   const visibleParticipants = participants.slice(0, STAGE_SPOTS.length);
   const extraCount = Math.max(0, participants.length - STAGE_SPOTS.length);
-<<<<<<< HEAD
   const orderedBlocks = [...towerBlocks]
     .sort((a, b) => a.position - b.position || a.created_at.localeCompare(b.created_at))
     .slice(0, MAX_TOWER_BLOCKS);
   const scores = computeParticipantScores(participants, orderedBlocks);
-=======
->>>>>>> 99167cafd868a760858b12c920027c14c2391a11
 
   // Multi-phase bipedal walk -> gesture -> walk-back controller
   const [walkState, setWalkState] = useState<{
@@ -145,7 +145,7 @@ export function BabelScene({
 
   return (
     <section
-      aria-label="Cena teatral da Torre de Babel"
+      aria-label="Cena teatral da TORRE CÊNICA"
       className="noir-panel relative flex flex-col overflow-hidden"
     >
       {/* Minimalist ink stage header */}
@@ -157,9 +157,40 @@ export function BabelScene({
         <span className="label-noir text-noir-gold">
           {isCapped
             ? `Torre Completa · ${MAX_TOWER_BLOCKS}/${MAX_TOWER_BLOCKS}`
-            : `${towerBlocks.length} / ${MAX_TOWER_BLOCKS} blocos`}
+            : `${orderedBlocks.length} / ${MAX_TOWER_BLOCKS} blocos`}
         </span>
       </div>
+
+      {/* Stage Challenge Banner */}
+      {!isCapped && (
+        <div
+          aria-label="Desafio atual do palco"
+          className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-card/70 px-4 py-2"
+        >
+          <div className="flex min-w-0 items-center gap-2">
+            <span className="label-noir shrink-0 text-noir-gold">
+              Desafio #{challengeIndex + 1}
+            </span>
+            <span className="truncate text-xs font-semibold text-foreground sm:text-sm">
+              {currentChallenge.label}
+            </span>
+          </div>
+          <div className="flex items-center gap-2">
+            {participants.length >= 2 &&
+              lastBlockParticipantId === currentParticipantId && (
+                <span className="label-noir border border-border bg-background px-2 py-0.5 text-muted-foreground">
+                  Aguarde outro jogador
+                </span>
+              )}
+            {isBonusRound && (
+              <span className="label-noir inline-flex items-center gap-1 border border-noir-gold bg-noir-gold/15 px-2 py-0.5 text-noir-gold">
+                <Sparkles className="h-3 w-3" aria-hidden="true" />
+                Bônus ×2 blocos
+              </span>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* Pure minimalist dark ink stage */}
       <div className="relative w-full bg-background">
@@ -167,7 +198,7 @@ export function BabelScene({
           viewBox="0 0 640 400"
           className="block h-auto w-full select-none"
           role="img"
-          aria-label={`Torre de Babel com ${towerBlocks.length} de ${MAX_TOWER_BLOCKS} blocos e ${participants.length} participantes em cena`}
+          aria-label={`TORRE CÊNICA com ${towerBlocks.length} de ${MAX_TOWER_BLOCKS} blocos e ${participants.length} participantes em cena`}
         >
           {/* Stark matte dark void */}
           <rect x="0" y="0" width="640" height="400" fill="var(--background)" />
@@ -182,7 +213,7 @@ export function BabelScene({
             strokeLinecap="round"
           />
 
-          {/* Hand-inked ghosted tower silhouette guide */}
+          {/* Hand-inked ghosted 10-block pyramid silhouette guide */}
           <g
             opacity="0.18"
             fill="none"
@@ -191,9 +222,10 @@ export function BabelScene({
             strokeDasharray="4 4"
             strokeLinecap="round"
           >
-            <path d="M 256 342 L 256 282 L 384 282 L 384 342" />
-            <path d="M 272 282 L 272 210 L 368 210 L 368 282" />
-            <path d="M 288 210 L 288 78 L 352 78 L 352 210" />
+            <path d="M 244 342 L 244 314 L 396 314 L 396 342" />
+            <path d="M 263 314 L 263 284 L 377 284 L 377 314" />
+            <path d="M 282 284 L 282 254 L 358 254 L 358 284" />
+            <path d="M 301 254 L 301 224 L 339 224 L 339 254" />
           </g>
 
           {/* Minimalist hand-inked tower base & ground shadow smear */}
@@ -210,15 +242,9 @@ export function BabelScene({
             strokeLinejoin="round"
           />
 
-<<<<<<< HEAD
           {/* Placed tower blocks (up to 60) — always stacked sequentially from the bottom base */}
           {orderedBlocks.map((block, index) => {
             const slot = TOWER_SLOTS[index];
-=======
-          {/* Placed tower blocks (up to 60) — hand-inked outline with puppet color fill */}
-          {towerBlocks.slice(0, MAX_TOWER_BLOCKS).map((block) => {
-            const slot = TOWER_SLOTS[block.position - 1];
->>>>>>> 99167cafd868a760858b12c920027c14c2391a11
             if (!slot) return null;
             const blockColor = block.puppet
               ? PUPPET_MAP[block.puppet].cssVar
@@ -253,30 +279,30 @@ export function BabelScene({
             );
           })}
 
-          {/* Hand-inked crowned summit when tower reaches 60 blocks */}
+          {/* Hand-inked crowned summit when tower reaches 10 blocks */}
           {isCapped && (
             <g className="tower-crown-pulse">
               <path
-                d="M 286 78 L 354 78 L 344 65 L 296 65 Z"
+                d="M 294 224 L 346 224 L 338 211 L 302 211 Z"
                 fill="var(--background)"
                 stroke="var(--noir-gold)"
                 strokeWidth="1.8"
                 strokeLinejoin="round"
               />
               <path
-                d="M 298 65 L 342 65 L 320 41 Z"
+                d="M 304 211 L 336 211 L 320 187 Z"
                 fill="var(--noir-gold)"
                 fillOpacity="0.2"
                 stroke="var(--noir-gold)"
                 strokeWidth="1.8"
                 strokeLinejoin="round"
               />
-              <line x1="320" y1="30" x2="320" y2="39" stroke="var(--noir-gold)" strokeWidth="1.6" />
-              <line x1="305" y1="35" x2="311" y2="41" stroke="var(--noir-gold)" strokeWidth="1.3" />
-              <line x1="335" y1="35" x2="329" y2="41" stroke="var(--noir-gold)" strokeWidth="1.3" />
+              <line x1="320" y1="176" x2="320" y2="185" stroke="var(--noir-gold)" strokeWidth="1.6" />
+              <line x1="305" y1="181" x2="311" y2="187" stroke="var(--noir-gold)" strokeWidth="1.3" />
+              <line x1="335" y1="181" x2="329" y2="187" stroke="var(--noir-gold)" strokeWidth="1.3" />
               <text
                 x="320"
-                y="21"
+                y="167"
                 textAnchor="middle"
                 fill="var(--noir-gold)"
                 fontSize="8.5"
@@ -394,7 +420,6 @@ export function BabelScene({
         <div className="pointer-events-none absolute inset-0 noir-vignette" aria-hidden="true" />
       </div>
 
-<<<<<<< HEAD
       {/* Live participant scoreboard at the bottom of the stage */}
       <div
         aria-label="Placar dos participantes"
@@ -432,14 +457,14 @@ export function BabelScene({
         </div>
       </div>
 
-=======
->>>>>>> 99167cafd868a760858b12c920027c14c2391a11
       {/* Architectural footer caption */}
       <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border px-4 py-2 text-xs text-muted-foreground">
         <span>
           {isCapped
-            ? "A torre atingiu 60 blocos e foi coroada. A conversa continua aberta."
-            : "Cada fala acrescenta um bloco com a cor do personagem à torre."}
+            ? `A torre atingiu ${MAX_TOWER_BLOCKS} blocos e foi coroada.`
+            : participants.length >= 2
+              ? "Cumpra o desafio com uma frase real e receba aplausos da sala para subir blocos."
+              : "Cumpra o desafio com uma frase real para erguer blocos (com 2+ pessoas exige aplauso e turno)."}
         </span>
         {extraCount > 0 && (
           <span className="label-noir text-foreground">+{extraCount} nos bastidores</span>

@@ -1,6 +1,5 @@
 import type { PuppetId } from "@/lib/babel";
 
-<<<<<<< HEAD
 export type RigMotionState =
   | "idle"
   | "walking"
@@ -8,9 +7,6 @@ export type RigMotionState =
   | "tilt"
   | "jump"
   | "celebrate";
-=======
-export type RigMotionState = "idle" | "walking" | "wave" | "tilt" | "jump";
->>>>>>> 99167cafd868a760858b12c920027c14c2391a11
 
 interface PuppetAvatarProps {
   puppet: PuppetId;
@@ -38,7 +34,6 @@ export function PuppetAvatar({
   );
 }
 
-<<<<<<< HEAD
 export function PuppetHeadAvatar({
   puppet,
   accentColor = "var(--noir-gold)",
@@ -79,8 +74,6 @@ export function CelebratingPuppetAvatar({
   );
 }
 
-=======
->>>>>>> 99167cafd868a760858b12c920027c14c2391a11
 interface PuppetFigureProps {
   puppet: PuppetId;
   accentColor?: string;
@@ -330,36 +323,6 @@ function TorsoByPuppet({
     );
   }
 
-<<<<<<< HEAD
-=======
-  if (puppet === "frankenstein") {
-    return (
-      <g>
-        {/* Broad blocky coat with jagged hem */}
-        <path
-          d="M 27 45 C 34 41.5, 56 41.5, 63 45 L 62 85 L 54 83.5 L 49.5 86 L 41 83.8 L 35.5 86 L 28 84 Z"
-          fill={BODY_FILL}
-          stroke={INK_STROKE}
-          strokeWidth="2.1"
-        />
-        {/* Subtle torso color wash & stitched jacket seam */}
-        <path d="M 35 44 L 45 55 L 55 44" fill="none" stroke={INK_STROKE} strokeWidth="1.6" />
-        <line x1="45" y1="55" x2="45" y2="84" stroke={INK_STROKE} strokeWidth="1.3" opacity="0.7" />
-        <circle cx="45" cy="62" r="1.8" fill={accentColor} />
-        <circle cx="45" cy="72" r="1.8" fill={accentColor} />
-        {/* Chest stitched scar accent */}
-        <path d="M 49 61 L 56 65" fill="none" stroke={accentColor} strokeWidth="1.5" />
-        <path
-          d="M 50.8 59.8 L 49.4 62.6 M 53.6 61.4 L 52.2 64.2 M 55.8 63.1 L 54.4 65.8"
-          fill="none"
-          stroke={accentColor}
-          strokeWidth="1.2"
-        />
-      </g>
-    );
-  }
-
->>>>>>> 99167cafd868a760858b12c920027c14c2391a11
   /* pierrot */
   return (
     <g>
@@ -476,81 +439,6 @@ function HeadByPuppet({
     );
   }
 
-<<<<<<< HEAD
-=======
-  if (puppet === "frankenstein") {
-    return (
-      <g>
-        {/* Thick neck */}
-        <path d="M 39.5 36.5 L 39.5 43 M 50.5 36.5 L 50.5 43" stroke={INK_STROKE} strokeWidth="2.1" />
-        {/* Classic neck bolts */}
-        <line x1="34" y1="39.2" x2="39.5" y2="39.2" stroke={accentColor} strokeWidth="2.2" />
-        <rect
-          x="31.8"
-          y="36.8"
-          width="2.6"
-          height="4.8"
-          rx="0.6"
-          fill={accentColor}
-          stroke={INK_STROKE}
-          strokeWidth="1.1"
-        />
-        <line x1="50.5" y1="39.2" x2="56" y2="39.2" stroke={accentColor} strokeWidth="2.2" />
-        <rect
-          x="55.6"
-          y="36.8"
-          width="2.6"
-          height="4.8"
-          rx="0.6"
-          fill={accentColor}
-          stroke={INK_STROKE}
-          strokeWidth="1.1"
-        />
-        {/* Classic flat-top square monster head */}
-        <path
-          d="M 33.5 14 L 56.5 14 L 55.5 36.5 C 54 39.8, 36 39.8, 34.5 36.5 Z"
-          fill={BODY_FILL}
-          stroke={INK_STROKE}
-          strokeWidth="2.1"
-        />
-        {/* Subtle green/accent skin tint */}
-        <path
-          d="M 34.5 19 L 55.5 19 L 54.6 35.8 C 53.3 38.6, 36.7 38.6, 35.4 35.8 Z"
-          fill={accentColor}
-          fillOpacity="0.18"
-        />
-        {/* Jagged classic bangs hairline */}
-        <path
-          d="M 33.8 18.8 L 37.5 16.4 L 41 19.6 L 45.2 16 L 49.5 19.6 L 53 16.4 L 56.2 18.8"
-          fill="none"
-          stroke={INK_STROKE}
-          strokeWidth="1.8"
-        />
-        {/* Stitched forehead scar */}
-        <path d="M 36.8 21.2 L 43 24.4" fill="none" stroke={accentColor} strokeWidth="1.6" />
-        <path
-          d="M 38.4 20 L 37.2 22.8 M 40.8 21.2 L 39.6 24 M 42.8 22.4 L 41.6 25"
-          fill="none"
-          stroke={accentColor}
-          strokeWidth="1.2"
-        />
-        {/* Heavy brow ridge & sunken eyes */}
-        <path d="M 37.8 25.8 Q 45 27.2 52.2 25.8" fill="none" stroke={INK_STROKE} strokeWidth="1.9" />
-        <circle cx="41" cy="29.2" r="1.4" fill={INK_STROKE} />
-        <circle cx="49" cy="29.2" r="1.4" fill={INK_STROKE} />
-        {/* Stitched grim mouth */}
-        <path d="M 39.5 34.6 L 50.5 34.6" fill="none" stroke={INK_STROKE} strokeWidth="1.5" />
-        <path
-          d="M 42 33.4 L 42 35.8 M 45 33.4 L 45 35.8 M 48 33.4 L 48 35.8"
-          fill="none"
-          stroke={accentColor}
-          strokeWidth="1.15"
-        />
-      </g>
-    );
-  }
-
->>>>>>> 99167cafd868a760858b12c920027c14c2391a11
   /* relojoeiro */
   return (
     <g>

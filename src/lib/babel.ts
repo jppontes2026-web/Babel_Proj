@@ -1,7 +1,7 @@
 export const DEFAULT_ROOM_ID = "00000000-0000-0000-0000-000000000001";
 export const DEFAULT_LANGUAGE: LanguageCode = "pt";
-export const BACKGROUND_MUSIC_YOUTUBE_ID = "2dZjbWVkx24";
-export const MAX_TOWER_BLOCKS = 60;
+export const BACKGROUND_MUSIC_YOUTUBE_ID = "QdjND8rynGI";
+export const MAX_TOWER_BLOCKS = 10;
 export const MAX_MESSAGES_HISTORY = 50;
 export const MAX_NAME_LENGTH = 24;
 export const MAX_MESSAGE_LENGTH = 500;
@@ -60,10 +60,6 @@ export const PUPPET_IDS = [
   "corvo",
   "dama",
   "relojoeiro",
-<<<<<<< HEAD
-=======
-  "frankenstein",
->>>>>>> 99167cafd868a760858b12c920027c14c2391a11
 ] as const;
 export type PuppetId = (typeof PUPPET_IDS)[number];
 
@@ -99,15 +95,6 @@ export const PUPPETS: readonly PuppetMeta[] = [
     subtitle: "Monóculo de latão e engrenagem",
     cssVar: "var(--puppet-relojoeiro)",
   },
-<<<<<<< HEAD
-=======
-  {
-    id: "frankenstein",
-    name: "Frankenstein",
-    subtitle: "Cabeça chata, parafusos e cicatriz",
-    cssVar: "var(--puppet-frankenstein)",
-  },
->>>>>>> 99167cafd868a760858b12c920027c14c2391a11
 ] as const;
 
 export const PUPPET_MAP: Record<PuppetId, PuppetMeta> = PUPPETS.reduce(
@@ -137,11 +124,8 @@ export interface ParticipantSession {
   language: LanguageCode;
   puppet: PuppetId;
   joined_at: string;
-<<<<<<< HEAD
   fresh_tower?: boolean;
   tower_since?: string;
-=======
->>>>>>> 99167cafd868a760858b12c920027c14c2391a11
 }
 
 export interface BabelMessage {
@@ -165,10 +149,7 @@ export interface TowerBlock {
   message_id: string;
   language: LanguageCode;
   puppet?: PuppetId;
-<<<<<<< HEAD
   participant_id?: string;
-=======
->>>>>>> 99167cafd868a760858b12c920027c14c2391a11
   position: number;
   created_at: string;
 }
@@ -245,7 +226,6 @@ export function shouldResetRoomOnLeave(
   return !onlineParticipantIds.some((id) => id !== leavingParticipantId);
 }
 
-<<<<<<< HEAD
 export function shouldResetRoomOnJoin(
   onlineParticipantIds: readonly string[],
 ): boolean {
@@ -348,8 +328,6 @@ export function computeWinner(
   };
 }
 
-=======
->>>>>>> 99167cafd868a760858b12c920027c14c2391a11
 export interface TowerSlot {
   position: number;
   x: number;
@@ -359,23 +337,25 @@ export interface TowerSlot {
 }
 
 /**
- * Computes 60 exact architectural block slots centered on x = 320 in a 640x400 stage SVG.
- * Tier 1 (base): 5 rows x 4 blocks = 20
- * Tier 2 (mid):  6 rows x 3 blocks = 18
- * Tier 3 (top): 11 rows x 2 blocks = 22
- * Total = 60 blocks.
+ * Computes 10 exact architectural pyramid slots centered on x = 320 in a 640x400 stage SVG.
+ * Tier 1 (base): 1 row x 4 blocks = 4
+ * Tier 2 (mid):  1 row x 3 blocks = 3
+ * Tier 3 (high): 1 row x 2 blocks = 2
+ * Tier 4 (apex): 1 row x 1 block  = 1
+ * Total = 10 blocks.
  */
 export function buildTowerSlots(): TowerSlot[] {
   const centerX = 320;
   const baseY = 342;
-  const blockW = 30;
-  const blockH = 10;
-  const gapX = 2;
-  const gapY = 2;
+  const blockW = 34;
+  const blockH = 26;
+  const gapX = 4;
+  const gapY = 4;
   const tiers = [
-    { rows: 5, cols: 4 },
-    { rows: 6, cols: 3 },
-    { rows: 11, cols: 2 },
+    { rows: 1, cols: 4 },
+    { rows: 1, cols: 3 },
+    { rows: 1, cols: 2 },
+    { rows: 1, cols: 1 },
   ];
 
   const slots: TowerSlot[] = [];
@@ -386,7 +366,7 @@ export function buildTowerSlots(): TowerSlot[] {
     const rowWidth = tier.cols * blockW + (tier.cols - 1) * gapX;
     const startX = centerX - rowWidth / 2;
     for (let r = 0; r < tier.rows; r++) {
-      const y = baseY - (rowIndex + 1) * (blockH + gapY);
+      const y = baseY - (rowIndex + 1) * blockH - rowIndex * gapY;
       for (let c = 0; c < tier.cols; c++) {
         slots.push({
           position,
@@ -405,16 +385,325 @@ export function buildTowerSlots(): TowerSlot[] {
 
 export const TOWER_SLOTS: readonly TowerSlot[] = buildTowerSlots();
 
+export type ChallengeKind = "keyword" | "mission";
+export type MissionType =
+  | "question"
+  | "exclamation"
+  | "number"
+  | "first_person"
+  | "color";
+
+export interface StageChallenge {
+  id: string;
+  kind: ChallengeKind;
+  label: string;
+  hint: string;
+  keyword?: string;
+  missionType?: MissionType;
+}
+
+export const STAGE_CHALLENGES: readonly StageChallenge[] = [
+  {
+    id: "kw-segredo",
+    kind: "keyword",
+    label: 'Inclua a palavra "segredo"',
+    hint: "Escreva uma frase contendo a palavra segredo",
+    keyword: "segredo",
+  },
+  {
+    id: "ms-pergunta",
+    kind: "mission",
+    label: "Faça uma pergunta (?)",
+    hint: "Termine ou inclua uma pergunta usando ?",
+    missionType: "question",
+  },
+  {
+    id: "kw-ponte",
+    kind: "keyword",
+    label: 'Inclua a palavra "ponte"',
+    hint: "Escreva uma frase contendo a palavra ponte",
+    keyword: "ponte",
+  },
+  {
+    id: "ms-exclamacao",
+    kind: "mission",
+    label: "Fale com emoção (!)",
+    hint: "Use uma exclamação (!) na sua fala",
+    missionType: "exclamation",
+  },
+  {
+    id: "kw-sombra",
+    kind: "keyword",
+    label: 'Inclua a palavra "sombra"',
+    hint: "Escreva uma frase contendo a palavra sombra",
+    keyword: "sombra",
+  },
+  {
+    id: "ms-eu",
+    kind: "mission",
+    label: 'Comece com "Eu..."',
+    hint: "Inicie a frase com a palavra Eu",
+    missionType: "first_person",
+  },
+  {
+    id: "kw-estrela",
+    kind: "keyword",
+    label: 'Inclua a palavra "estrela"',
+    hint: "Escreva uma frase contendo a palavra estrela",
+    keyword: "estrela",
+  },
+  {
+    id: "ms-numero",
+    kind: "mission",
+    label: "Cite um número",
+    hint: "Inclua um algarismo (ex: 2, 10) ou número por extenso",
+    missionType: "number",
+  },
+  {
+    id: "kw-tempo",
+    kind: "keyword",
+    label: 'Inclua a palavra "tempo"',
+    hint: "Escreva uma frase contendo a palavra tempo",
+    keyword: "tempo",
+  },
+  {
+    id: "ms-cor",
+    kind: "mission",
+    label: "Mencione uma cor",
+    hint: "Cite uma cor (azul, ouro, vermelho, verde, preto…)",
+    missionType: "color",
+  },
+  {
+    id: "kw-espelho",
+    kind: "keyword",
+    label: 'Inclua a palavra "espelho"',
+    hint: "Escreva uma frase contendo a palavra espelho",
+    keyword: "espelho",
+  },
+  {
+    id: "kw-fogo",
+    kind: "keyword",
+    label: 'Inclua a palavra "fogo"',
+    hint: "Escreva uma frase contendo a palavra fogo",
+    keyword: "fogo",
+  },
+] as const;
+
+export function getChallengeById(id: string | undefined): StageChallenge {
+  return STAGE_CHALLENGES.find((c) => c.id === id) ?? STAGE_CHALLENGES[0]!;
+}
+
+export function pickNextChallenge(currentId?: string): StageChallenge {
+  const pool = currentId
+    ? STAGE_CHALLENGES.filter((c) => c.id !== currentId)
+    : [...STAGE_CHALLENGES];
+  const idx = Math.floor(Math.random() * pool.length);
+  return pool[idx] ?? STAGE_CHALLENGES[0]!;
+}
+
+/**
+ * Every 3rd challenge (index 2, 5, 8...) is a Bonus x2 round worth 2 blocks.
+ */
+export function isBonusChallengeRound(challengeIndex: number): boolean {
+  return (challengeIndex + 1) % 3 === 0;
+}
+
+function normalizeForMatch(text: string): string {
+  return text
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "");
+}
+
+const NUMBER_WORDS = [
+  "zero",
+  "um",
+  "uma",
+  "dois",
+  "duas",
+  "tres",
+  "quatro",
+  "cinco",
+  "seis",
+  "sete",
+  "oito",
+  "nove",
+  "dez",
+  "cem",
+  "mil",
+];
+
+const COLOR_WORDS = [
+  "azul",
+  "vermelho",
+  "vermelha",
+  "verde",
+  "amarelo",
+  "amarela",
+  "dourado",
+  "dourada",
+  "ouro",
+  "preto",
+  "preta",
+  "branco",
+  "branca",
+  "roxo",
+  "roxa",
+  "violeta",
+  "rosa",
+  "laranja",
+  "cinza",
+  "carmesim",
+  "prata",
+];
+
+function containsWord(normalizedText: string, word: string): boolean {
+  const escaped = word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const re = new RegExp(`(?:^|[^a-z0-9])${escaped}(?:s|es)?(?:$|[^a-z0-9])`);
+  return re.test(normalizedText);
+}
+
+export function evaluateChallengeMatch(
+  text: string,
+  challenge: StageChallenge,
+): boolean {
+  const normalized = normalizeForMatch(text);
+  if (challenge.kind === "keyword" && challenge.keyword) {
+    return containsWord(normalized, normalizeForMatch(challenge.keyword));
+  }
+
+  switch (challenge.missionType) {
+    case "question":
+      return text.includes("?");
+    case "exclamation":
+      return text.includes("!");
+    case "first_person":
+      return /^\s*eu(?:$|[^a-z0-9])/i.test(normalized);
+    case "number":
+      return /\d/.test(text) || NUMBER_WORDS.some((w) => containsWord(normalized, w));
+    case "color":
+      return COLOR_WORDS.some((w) => containsWord(normalized, w));
+    default:
+      return false;
+  }
+}
+
+export interface MessageBlockEligibilityInput {
+  text: string;
+  participantId: string;
+  previousOwnMessage?: string | null | undefined;
+  onlineParticipantCount: number;
+  lastBlockParticipantId?: string | null | undefined;
+  challenge: StageChallenge;
+  currentBlockCount: number;
+}
+
+export interface MessageBlockEligibilityResult {
+  eligible: boolean;
+  reason: string | null;
+  meetsPhraseRule: boolean;
+  meetsTurnRule: boolean;
+  meetsChallengeRule: boolean;
+}
+
+export function evaluateMessageForBlock(
+  input: MessageBlockEligibilityInput,
+): MessageBlockEligibilityResult {
+  const trimmed = input.text.trim();
+  const collapsed = trimmed.replace(/\s+/g, " ");
+  const words = collapsed.length > 0 ? collapsed.split(" ") : [];
+  const uniqueAlphaNum = new Set(
+    normalizeForMatch(collapsed).replace(/[^a-z0-9]/g, ""),
+  );
+
+  const hasMinLength = collapsed.length >= 8 && words.length >= 2;
+  const hasRepeatSpam = /(.)\1{4,}/i.test(collapsed) || uniqueAlphaNum.size < 4;
+  const isDuplicateOfPrevious =
+    typeof input.previousOwnMessage === "string" &&
+    normalizeForMatch(input.previousOwnMessage.trim().replace(/\s+/g, " ")) ===
+      normalizeForMatch(collapsed);
+
+  const meetsPhraseRule = hasMinLength && !hasRepeatSpam && !isDuplicateOfPrevious;
+  const meetsTurnRule =
+    input.onlineParticipantCount < 2 ||
+    input.lastBlockParticipantId !== input.participantId;
+  const meetsChallengeRule = evaluateChallengeMatch(collapsed, input.challenge);
+
+  if (input.currentBlockCount >= MAX_TOWER_BLOCKS) {
+    return {
+      eligible: false,
+      reason: "Torre completa",
+      meetsPhraseRule,
+      meetsTurnRule,
+      meetsChallengeRule,
+    };
+  }
+
+  if (!hasMinLength) {
+    return {
+      eligible: false,
+      reason: "Mín. 2 palavras (8+ letras)",
+      meetsPhraseRule,
+      meetsTurnRule,
+      meetsChallengeRule,
+    };
+  }
+
+  if (hasRepeatSpam) {
+    return {
+      eligible: false,
+      reason: "Evite letras repetidas",
+      meetsPhraseRule,
+      meetsTurnRule,
+      meetsChallengeRule,
+    };
+  }
+
+  if (isDuplicateOfPrevious) {
+    return {
+      eligible: false,
+      reason: "Não repita a mesma frase",
+      meetsPhraseRule,
+      meetsTurnRule,
+      meetsChallengeRule,
+    };
+  }
+
+  if (!meetsTurnRule) {
+    return {
+      eligible: false,
+      reason: "Aguarde outro jogador pontuar",
+      meetsPhraseRule,
+      meetsTurnRule,
+      meetsChallengeRule,
+    };
+  }
+
+  if (!meetsChallengeRule) {
+    return {
+      eligible: false,
+      reason: "Cumpra o desafio do palco",
+      meetsPhraseRule,
+      meetsTurnRule,
+      meetsChallengeRule,
+    };
+  }
+
+  return {
+    eligible: true,
+    reason: null,
+    meetsPhraseRule: true,
+    meetsTurnRule: true,
+    meetsChallengeRule: true,
+  };
+}
+
 const SESSION_STORAGE_KEY = "torre_de_babel_participant_v1";
 
 export function loadSavedParticipant(): ParticipantSession | null {
   if (typeof window === "undefined") return null;
   try {
-<<<<<<< HEAD
     const raw = window.sessionStorage.getItem(SESSION_STORAGE_KEY);
-=======
-    const raw = window.localStorage.getItem(SESSION_STORAGE_KEY);
->>>>>>> 99167cafd868a760858b12c920027c14c2391a11
     if (!raw) return null;
     const parsed = JSON.parse(raw) as Partial<ParticipantSession>;
     if (
@@ -427,7 +716,6 @@ export function loadSavedParticipant(): ParticipantSession | null {
       isPuppetId(parsed.puppet) &&
       typeof parsed.joined_at === "string"
     ) {
-<<<<<<< HEAD
       return {
         id: parsed.id,
         room_id: parsed.room_id,
@@ -440,9 +728,6 @@ export function loadSavedParticipant(): ParticipantSession | null {
           ? { tower_since: parsed.tower_since }
           : {}),
       };
-=======
-      return parsed as ParticipantSession;
->>>>>>> 99167cafd868a760858b12c920027c14c2391a11
     }
     return null;
   } catch {
@@ -453,11 +738,7 @@ export function loadSavedParticipant(): ParticipantSession | null {
 export function saveParticipant(session: ParticipantSession): void {
   if (typeof window === "undefined") return;
   try {
-<<<<<<< HEAD
     window.sessionStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(session));
-=======
-    window.localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(session));
->>>>>>> 99167cafd868a760858b12c920027c14c2391a11
   } catch {
     // ignore storage quota errors
   }
@@ -466,11 +747,7 @@ export function saveParticipant(session: ParticipantSession): void {
 export function clearSavedParticipant(): void {
   if (typeof window === "undefined") return;
   try {
-<<<<<<< HEAD
     window.sessionStorage.removeItem(SESSION_STORAGE_KEY);
-=======
-    window.localStorage.removeItem(SESSION_STORAGE_KEY);
->>>>>>> 99167cafd868a760858b12c920027c14c2391a11
   } catch {
     // ignore
   }

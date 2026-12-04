@@ -4,23 +4,37 @@ import { supabase } from "@/integrations/supabase/client";
 import { resetRoomFn } from "@/lib/room.functions";
 import { translateMessageFn } from "@/lib/translate.functions";
 import {
+  evaluateMessageForBlock,
+  getChallengeById,
   getCrossLanguageTargets,
+  isBonusChallengeRound,
   isLanguageCode,
   isPuppetId,
   MAX_MESSAGES_HISTORY,
   MAX_TOWER_BLOCKS,
+  pickNextChallenge,
   pickRandomGesture,
-  shouldAddTowerBlock,
   shouldResetRoomOnLeave,
   shouldTranslateForViewer,
+  STAGE_CHALLENGES,
   validateMessageText,
   type BabelMessage,
   type LanguageCode,
   type ParticipantSession,
   type PuppetGesture,
   type PuppetId,
+  type StageChallenge,
   type TowerBlock,
 } from "@/lib/babel";
+
+export interface MessageBlockMeta {
+  status: "chat_only" | "pending_applause" | "awarded";
+  reason?: string | null;
+  applaudedBy: string[];
+  blocksAwarded: number;
+  challengeIndex: number;
+  isBonus: boolean;
+}
 
 export interface ActiveSpeech {
   messageId: string;
@@ -48,8 +62,14 @@ export function useBabelRoom(participant: ParticipantSession) {
   const [loadingRoom, setLoadingRoom] = useState(true);
   const [sending, setSending] = useState(false);
   const [leaving, setLeaving] = useState(false);
-<<<<<<< HEAD
   const [restarting, setRestarting] = useState(false);
+
+  const [currentChallenge, setCurrentChallenge] = useState<StageChallenge>(
+    STAGE_CHALLENGES[0]!,
+  );
+  const [challengeIndex, setChallengeIndex] = useState(0);
+  const [lastBlockParticipantId, setLastBlockParticipantId] = useState<string | null>(null);
+  const [messageMeta, setMessageMeta] = useState<Record<string, MessageBlockMeta>>({});
 
   const [chatSince, setChatSince] = useState(participant.joined_at);
   const [towerSince, setTowerSince] = useState(
@@ -57,18 +77,24 @@ export function useBabelRoom(participant: ParticipantSession) {
   );
   const freshTowerRef = useRef<boolean>(Boolean(participant.fresh_tower));
   freshTowerRef.current = Boolean(participant.fresh_tower) || freshTowerRef.current;
-=======
->>>>>>> 99167cafd868a760858b12c920027c14c2391a11
+
+  const challengeRef = useRef<StageChallenge>(currentChallenge);
+  challengeRef.current = currentChallenge;
+  const challengeIndexRef = useRef<number>(challengeIndex);
+  challengeIndexRef.current = challengeIndex;
+  const lastBlockParticipantRef = useRef<string | null>(lastBlockParticipantId);
+  lastBlockParticipantRef.current = lastBlockParticipantId;
+  const messagesRef = useRef<BabelMessage[]>(messages);
+  messagesRef.current = messages;
+  const messageMetaRef = useRef<Record<string, MessageBlockMeta>>(messageMeta);
+  messageMetaRef.current = messageMeta;
 
   const runTranslate = useServerFn(translateMessageFn);
   const runTranslateRef = useRef(runTranslate);
   runTranslateRef.current = runTranslate;
   const runResetRoom = useServerFn(resetRoomFn);
   const presenceChannelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
-<<<<<<< HEAD
   const dbChannelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
-=======
->>>>>>> 99167cafd868a760858b12c920027c14c2391a11
 
   const participantsCacheRef = useRef<Map<string, ParticipantSession>>(
     new Map([[participant.id, participant]]),
@@ -80,10 +106,7 @@ export function useBabelRoom(participant: ParticipantSession) {
   towerCountRef.current = towerBlocks.length;
 
   const messagePuppetRef = useRef<Map<string, PuppetId>>(new Map());
-<<<<<<< HEAD
   const messageParticipantRef = useRef<Map<string, string>>(new Map());
-=======
->>>>>>> 99167cafd868a760858b12c920027c14c2391a11
   const requestedTranslationsRef = useRef<Set<string>>(new Set());
   const speechTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -96,6 +119,50 @@ export function useBabelRoom(participant: ParticipantSession) {
       );
     }, 5600);
   }, []);
+
+  const appendAwardedBlocks = useCallback(
+    (
+      messageId: string,
+      authorId: string,
+      language: LanguageCode,
+      puppet: PuppetId | undefined,
+      createdAt: string,
+      count: number,
+      tag: string,
+    ) => {
+      if (count <= 0) return;
+      let lastAddedId: string | null = null;
+      setTowerBlocks((prev) => {
+        if (prev.length >= MAX_TOWER_BLOCKS) return prev;
+        const available = MAX_TOWER_BLOCKS - prev.length;
+        const toAdd = Math.min(count, available);
+        if (toAdd <= 0) return prev;
+
+        const next = [...prev];
+        for (let i = 1; i <= toAdd; i++) {
+          const blockId = `award-${messageId}-${tag}-${i}`;
+          if (next.some((b) => b.id === blockId)) continue;
+          const block: TowerBlock = {
+            id: blockId,
+            room_id: participant.room_id,
+            message_id: messageId,
+            language,
+            ...(puppet ? { puppet } : {}),
+            participant_id: authorId,
+            position: next.length + 1,
+            created_at: createdAt,
+          };
+          next.push(block);
+          lastAddedId = block.id;
+        }
+        return next.slice(0, MAX_TOWER_BLOCKS);
+      });
+      if (lastAddedId) {
+        setLatestBlockId(lastAddedId);
+      }
+    },
+    [participant.room_id],
+  );
 
   const requestTranslations = useCallback(
     async (messageId: string, targetLanguages: LanguageCode[], trackForViewer: boolean) => {
@@ -160,7 +227,6 @@ export function useBabelRoom(participant: ParticipantSession) {
     async function hydrateRoom() {
       setLoadingRoom(true);
       try {
-<<<<<<< HEAD
         const useFreshTower = freshTowerRef.current;
         const blocksQuery = supabase
           .from("tower_blocks")
@@ -168,16 +234,12 @@ export function useBabelRoom(participant: ParticipantSession) {
           .eq("room_id", participant.room_id);
 
         const [messagesRes, blocksRes, freshTowerMsgsRes] = await Promise.all([
-=======
-        const [messagesRes, blocksRes] = await Promise.all([
->>>>>>> 99167cafd868a760858b12c920027c14c2391a11
           supabase
             .from("messages")
             .select(
               "id, room_id, participant_id, original_text, source_language, gesture, created_at, participants(id, room_id, display_name, language, puppet, joined_at)",
             )
             .eq("room_id", participant.room_id)
-<<<<<<< HEAD
             .gte("created_at", chatSince)
             .order("created_at", { ascending: false })
             .limit(MAX_MESSAGES_HISTORY),
@@ -195,16 +257,6 @@ export function useBabelRoom(participant: ParticipantSession) {
                 .order("created_at", { ascending: true })
                 .limit(MAX_TOWER_BLOCKS)
             : Promise.resolve({ data: null }),
-=======
-            .order("created_at", { ascending: false })
-            .limit(MAX_MESSAGES_HISTORY),
-          supabase
-            .from("tower_blocks")
-            .select("id, room_id, message_id, language, position, created_at")
-            .eq("room_id", participant.room_id)
-            .order("position", { ascending: true })
-            .limit(MAX_TOWER_BLOCKS),
->>>>>>> 99167cafd868a760858b12c920027c14c2391a11
         ]);
 
         if (cancelled) return;
@@ -259,16 +311,12 @@ export function useBabelRoom(participant: ParticipantSession) {
         setMessages(formattedMessages);
 
         for (const msg of formattedMessages) {
-<<<<<<< HEAD
           messageParticipantRef.current.set(msg.id, msg.participant_id);
-=======
->>>>>>> 99167cafd868a760858b12c920027c14c2391a11
           if (msg.sender?.puppet) {
             messagePuppetRef.current.set(msg.id, msg.sender.puppet);
           }
         }
 
-<<<<<<< HEAD
         if (useFreshTower) {
           const derivedBlocks: TowerBlock[] = (freshTowerMsgsRes.data ?? [])
             .filter((row) => isLanguageCode(row.source_language))
@@ -342,48 +390,6 @@ export function useBabelRoom(participant: ParticipantSession) {
           setTowerBlocks(formattedBlocks);
         }
 
-=======
-        const missingBlockMsgIds = Array.from(
-          new Set(
-            (blocksRes.data ?? [])
-              .map((b) => b.message_id)
-              .filter((id) => !messagePuppetRef.current.has(id)),
-          ),
-        );
-
-        if (missingBlockMsgIds.length > 0) {
-          const { data: blockMsgRows } = await supabase
-            .from("messages")
-            .select("id, participants(puppet)")
-            .in("id", missingBlockMsgIds);
-
-          if (!cancelled && blockMsgRows) {
-            for (const row of blockMsgRows) {
-              const p = row.participants as unknown as { puppet: string } | null;
-              if (p && isPuppetId(p.puppet)) {
-                messagePuppetRef.current.set(row.id, p.puppet);
-              }
-            }
-          }
-        }
-
-        const formattedBlocks: TowerBlock[] = (blocksRes.data ?? [])
-          .filter((b) => isLanguageCode(b.language))
-          .map((b) => {
-            const blockPuppet = messagePuppetRef.current.get(b.message_id);
-            return {
-              id: b.id,
-              room_id: b.room_id,
-              message_id: b.message_id,
-              language: b.language as LanguageCode,
-              ...(blockPuppet ? { puppet: blockPuppet } : {}),
-              position: b.position,
-              created_at: b.created_at,
-            };
-          });
-        setTowerBlocks(formattedBlocks);
-
->>>>>>> 99167cafd868a760858b12c920027c14c2391a11
         const msgIds = formattedMessages.map((m) => m.id);
         const initialMap: TranslationMap = {};
         if (msgIds.length > 0) {
@@ -424,7 +430,6 @@ export function useBabelRoom(participant: ParticipantSession) {
     return () => {
       cancelled = true;
     };
-<<<<<<< HEAD
   }, [
     participant.room_id,
     participant.language,
@@ -432,9 +437,6 @@ export function useBabelRoom(participant: ParticipantSession) {
     towerSince,
     requestTranslations,
   ]);
-=======
-  }, [participant.room_id, participant.language, requestTranslations]);
->>>>>>> 99167cafd868a760858b12c920027c14c2391a11
 
   // Realtime Presence + Database subscriptions
   useEffect(() => {
@@ -480,6 +482,18 @@ export function useBabelRoom(participant: ParticipantSession) {
 
       list.sort((a, b) => a.joined_at.localeCompare(b.joined_at));
       setOnlineParticipants(list);
+
+      if (list.length > 1 && list[0]?.id === participant.id) {
+        void dbChannelRef.current?.send({
+          type: "broadcast",
+          event: "challenge_sync",
+          payload: {
+            challengeId: challengeRef.current.id,
+            challengeIndex: challengeIndexRef.current,
+            lastBlockParticipantId: lastBlockParticipantRef.current,
+          },
+        });
+      }
     };
 
     presenceChannel
@@ -496,7 +510,6 @@ export function useBabelRoom(participant: ParticipantSession) {
     const dbChannel = supabase
       .channel(`torre-de-babel-db-${participant.room_id}-${instanceUid}`)
       .on(
-<<<<<<< HEAD
         "broadcast",
         { event: "round_reset" },
         (message) => {
@@ -520,14 +533,161 @@ export function useBabelRoom(participant: ParticipantSession) {
           setTowerBlocks([]);
           setLatestBlockId(null);
           setActiveSpeech(null);
+          setMessageMeta({});
+          setLastBlockParticipantId(null);
+          setChallengeIndex(0);
+          setCurrentChallenge(STAGE_CHALLENGES[0]!);
           messagePuppetRef.current.clear();
           messageParticipantRef.current.clear();
           requestedTranslationsRef.current.clear();
         },
       )
       .on(
-=======
->>>>>>> 99167cafd868a760858b12c920027c14c2391a11
+        "broadcast",
+        { event: "challenge_sync" },
+        (message) => {
+          const data = message["payload"] as
+            | {
+                challengeId?: unknown;
+                challengeIndex?: unknown;
+                lastBlockParticipantId?: unknown;
+              }
+            | undefined;
+          if (typeof data?.challengeIndex === "number" && data.challengeIndex >= challengeIndexRef.current) {
+            setChallengeIndex(data.challengeIndex);
+            if (typeof data.challengeId === "string") {
+              setCurrentChallenge(getChallengeById(data.challengeId));
+            }
+            if (
+              typeof data.lastBlockParticipantId === "string" ||
+              data.lastBlockParticipantId === null
+            ) {
+              setLastBlockParticipantId(data.lastBlockParticipantId);
+            }
+          }
+        },
+      )
+      .on(
+        "broadcast",
+        { event: "message_meta" },
+        (message) => {
+          const data = message["payload"] as
+            | {
+                messageId?: unknown;
+                status?: unknown;
+                reason?: unknown;
+                challengeIndex?: unknown;
+                isBonus?: unknown;
+              }
+            | undefined;
+          if (typeof data?.messageId !== "string") return;
+          const status =
+            data.status === "chat_only" ||
+            data.status === "pending_applause" ||
+            data.status === "awarded"
+              ? data.status
+              : "chat_only";
+          const msgId = data.messageId;
+          setMessageMeta((prev) => ({
+            ...prev,
+            [msgId]: {
+              status,
+              reason: typeof data.reason === "string" ? data.reason : null,
+              applaudedBy: prev[msgId]?.applaudedBy ?? [],
+              blocksAwarded: prev[msgId]?.blocksAwarded ?? 0,
+              challengeIndex:
+                typeof data.challengeIndex === "number"
+                  ? data.challengeIndex
+                  : challengeIndexRef.current,
+              isBonus: Boolean(data.isBonus),
+            },
+          }));
+        },
+      )
+      .on(
+        "broadcast",
+        { event: "message_applause" },
+        (message) => {
+          const data = message["payload"] as
+            | {
+                messageId?: unknown;
+                authorId?: unknown;
+                authorLang?: unknown;
+                authorPuppet?: unknown;
+                createdAt?: unknown;
+                byParticipantId?: unknown;
+                blocksToAdd?: unknown;
+                isFirstApproval?: unknown;
+                nextChallengeId?: unknown;
+                nextChallengeIndex?: unknown;
+              }
+            | undefined;
+          if (
+            typeof data?.messageId !== "string" ||
+            typeof data.byParticipantId !== "string" ||
+            typeof data.authorId !== "string" ||
+            typeof data.authorLang !== "string" ||
+            !isLanguageCode(data.authorLang)
+          ) {
+            return;
+          }
+
+          const msgId = data.messageId;
+          const byId = data.byParticipantId;
+          const blocksToAdd = typeof data.blocksToAdd === "number" ? data.blocksToAdd : 1;
+          const isFirstApproval = Boolean(data.isFirstApproval);
+          const authorPuppet =
+            typeof data.authorPuppet === "string" && isPuppetId(data.authorPuppet)
+              ? data.authorPuppet
+              : messagePuppetRef.current.get(msgId);
+          const createdAt =
+            typeof data.createdAt === "string" ? data.createdAt : new Date().toISOString();
+
+          const existingMeta = messageMetaRef.current[msgId];
+          if (existingMeta?.applaudedBy.includes(byId)) return;
+
+          appendAwardedBlocks(
+            msgId,
+            data.authorId,
+            data.authorLang,
+            authorPuppet,
+            createdAt,
+            blocksToAdd,
+            isFirstApproval ? "main" : `ov-${byId}`,
+          );
+
+          setMessageMeta((prev) => {
+            const cur = prev[msgId];
+            const prevApplauded = cur?.applaudedBy ?? [];
+            if (prevApplauded.includes(byId)) return prev;
+            return {
+              ...prev,
+              [msgId]: {
+                status: "awarded",
+                reason: null,
+                applaudedBy: [...prevApplauded, byId],
+                blocksAwarded: (cur?.blocksAwarded ?? 0) + blocksToAdd,
+                challengeIndex: cur?.challengeIndex ?? challengeIndexRef.current,
+                isBonus: cur?.isBonus ?? false,
+              },
+            };
+          });
+
+          if (isFirstApproval) {
+            setLastBlockParticipantId(data.authorId);
+            if (
+              typeof data.nextChallengeIndex === "number" &&
+              data.nextChallengeIndex > challengeIndexRef.current
+            ) {
+              setChallengeIndex(data.nextChallengeIndex);
+              if (typeof data.nextChallengeId === "string") {
+                setCurrentChallenge(getChallengeById(data.nextChallengeId));
+              }
+            }
+          }
+        },
+      )
+      .on(
         "postgres_changes",
         {
           event: "INSERT",
@@ -594,37 +754,42 @@ export function useBabelRoom(participant: ParticipantSession) {
             return [...prev, incoming].slice(-MAX_MESSAGES_HISTORY);
           });
 
-<<<<<<< HEAD
           messageParticipantRef.current.set(incoming.id, incoming.participant_id);
-=======
->>>>>>> 99167cafd868a760858b12c920027c14c2391a11
           if (incoming.sender?.puppet) {
             messagePuppetRef.current.set(incoming.id, incoming.sender.puppet);
           }
 
-<<<<<<< HEAD
-          if (freshTowerRef.current) {
-            setTowerBlocks((prev) => {
-              if (
-                prev.length >= MAX_TOWER_BLOCKS ||
-                prev.some((b) => b.message_id === incoming.id)
-              ) {
-                return prev;
-              }
-              const nextBlock: TowerBlock = {
-                id: `local-block-${incoming.id}`,
-                room_id: incoming.room_id,
-                message_id: incoming.id,
-                language: incoming.source_language,
-                ...(incoming.sender?.puppet ? { puppet: incoming.sender.puppet } : {}),
-                participant_id: incoming.participant_id,
-                position: prev.length + 1,
-                created_at: incoming.created_at,
+          if (incoming.participant_id !== participant.id) {
+            setMessageMeta((prev) => {
+              if (prev[incoming.id]) return prev;
+              const prevOwn = [...messagesRef.current]
+                .reverse()
+                .find((m) => m.participant_id === incoming.participant_id)?.original_text;
+              const check = evaluateMessageForBlock({
+                text: incoming.original_text,
+                participantId: incoming.participant_id,
+                previousOwnMessage: prevOwn,
+                onlineParticipantCount: onlineRef.current.length,
+                lastBlockParticipantId: lastBlockParticipantRef.current,
+                challenge: challengeRef.current,
+                currentBlockCount: towerCountRef.current,
+              });
+              const isBonus = isBonusChallengeRound(challengeIndexRef.current);
+              return {
+                ...prev,
+                [incoming.id]: {
+                  status: check.eligible ? "pending_applause" : "chat_only",
+                  reason: check.reason,
+                  applaudedBy: [],
+                  blocksAwarded: 0,
+                  challengeIndex: challengeIndexRef.current,
+                  isBonus: check.eligible && isBonus,
+                },
               };
-              setLatestBlockId(nextBlock.id);
-              return [...prev, nextBlock];
             });
-          } else {
+          }
+
+          if (!freshTowerRef.current) {
             setTowerBlocks((prev) =>
               prev.map((b) =>
                 b.message_id === incoming.id
@@ -638,8 +803,6 @@ export function useBabelRoom(participant: ParticipantSession) {
             );
           }
 
-=======
->>>>>>> 99167cafd868a760858b12c920027c14c2391a11
           triggerSpeech({
             messageId: incoming.id,
             participantId: incoming.participant_id,
@@ -700,11 +863,7 @@ export function useBabelRoom(participant: ParticipantSession) {
           table: "tower_blocks",
           filter: `room_id=eq.${participant.room_id}`,
         },
-<<<<<<< HEAD
         async (payload) => {
-=======
-        (payload) => {
->>>>>>> 99167cafd868a760858b12c920027c14c2391a11
           const row = payload.new as {
             id: string;
             room_id: string;
@@ -713,7 +872,6 @@ export function useBabelRoom(participant: ParticipantSession) {
             position: number;
             created_at: string;
           };
-<<<<<<< HEAD
           if (!isLanguageCode(row.language) || freshTowerRef.current) return;
           let blockPuppet = messagePuppetRef.current.get(row.message_id);
           let blockParticipantId = messageParticipantRef.current.get(row.message_id);
@@ -735,25 +893,26 @@ export function useBabelRoom(participant: ParticipantSession) {
             }
           }
 
-=======
-          if (!isLanguageCode(row.language)) return;
-          const blockPuppet = messagePuppetRef.current.get(row.message_id);
->>>>>>> 99167cafd868a760858b12c920027c14c2391a11
           const block: TowerBlock = {
             id: row.id,
             room_id: row.room_id,
             message_id: row.message_id,
             language: row.language,
             ...(blockPuppet ? { puppet: blockPuppet } : {}),
-<<<<<<< HEAD
             ...(blockParticipantId ? { participant_id: blockParticipantId } : {}),
-=======
->>>>>>> 99167cafd868a760858b12c920027c14c2391a11
             position: row.position,
             created_at: row.created_at,
           };
           setTowerBlocks((prev) => {
-            if (prev.some((b) => b.id === block.id || b.position === block.position)) {
+            if (
+              prev.length >= MAX_TOWER_BLOCKS ||
+              prev.some(
+                (b) =>
+                  b.id === block.id ||
+                  b.position === block.position ||
+                  b.message_id === block.message_id,
+              )
+            ) {
               return prev;
             }
             return [...prev, block]
@@ -790,22 +949,16 @@ export function useBabelRoom(participant: ParticipantSession) {
         },
       )
       .subscribe();
-<<<<<<< HEAD
     dbChannelRef.current = dbChannel;
-=======
->>>>>>> 99167cafd868a760858b12c920027c14c2391a11
 
     return () => {
       if (speechTimerRef.current) clearTimeout(speechTimerRef.current);
       presenceChannelRef.current = null;
-<<<<<<< HEAD
       dbChannelRef.current = null;
-=======
->>>>>>> 99167cafd868a760858b12c920027c14c2391a11
       void supabase.removeChannel(presenceChannel);
       void supabase.removeChannel(dbChannel);
     };
-  }, [participant, requestTranslations, triggerSpeech]);
+  }, [participant, requestTranslations, triggerSpeech, appendAwardedBlocks]);
 
   const sendMessage = useCallback(
     async (rawText: string): Promise<{ ok: boolean; error?: string }> => {
@@ -816,6 +969,20 @@ export function useBabelRoom(participant: ParticipantSession) {
 
       setSending(true);
       try {
+        const previousOwnMessage = [...messagesRef.current]
+          .reverse()
+          .find((m) => m.participant_id === participant.id)?.original_text;
+
+        const eligibility = evaluateMessageForBlock({
+          text: check.trimmed,
+          participantId: participant.id,
+          previousOwnMessage,
+          onlineParticipantCount: onlineRef.current.length,
+          lastBlockParticipantId: lastBlockParticipantRef.current,
+          challenge: challengeRef.current,
+          currentBlockCount: towerCountRef.current,
+        });
+
         const gesture = pickRandomGesture();
         const { data: inserted, error: insertError } = await supabase
           .from("messages")
@@ -854,10 +1021,7 @@ export function useBabelRoom(participant: ParticipantSession) {
         });
 
         messagePuppetRef.current.set(inserted.id, participant.puppet);
-<<<<<<< HEAD
         messageParticipantRef.current.set(inserted.id, participant.id);
-=======
->>>>>>> 99167cafd868a760858b12c920027c14c2391a11
 
         triggerSpeech({
           messageId: createdMessage.id,
@@ -869,109 +1033,110 @@ export function useBabelRoom(participant: ParticipantSession) {
           gesture,
         });
 
-        const presentLangs = onlineRef.current.map((p) => p.language);
-        const otherTargetLangs = getCrossLanguageTargets(participant.language, presentLangs);
+        const activeChallengeIdx = challengeIndexRef.current;
+        const isBonus = eligibility.eligible && isBonusChallengeRound(activeChallengeIdx);
+        const isSolo = onlineRef.current.length < 2;
 
-        if (shouldAddTowerBlock(participant.language, presentLangs, towerCountRef.current)) {
-<<<<<<< HEAD
-          let addedBlock: TowerBlock | null = null;
-
-          if (!freshTowerRef.current) {
-            const { data: blockData } = await supabase
-              .from("tower_blocks")
-              .insert({
-                room_id: participant.room_id,
-                message_id: inserted.id,
-                language: participant.language,
-                position: 0,
-              })
-              .select("id, room_id, message_id, language, position, created_at")
-              .maybeSingle();
-
-            if (blockData && isLanguageCode(blockData.language)) {
-              addedBlock = {
-                id: blockData.id,
-                room_id: blockData.room_id,
-                message_id: blockData.message_id,
-                language: blockData.language,
-                puppet: participant.puppet,
-                participant_id: participant.id,
-                position: blockData.position,
-                created_at: blockData.created_at,
-              };
-            } else {
-              // Database hit stale position cap (e.g. without service_role reset)
-              freshTowerRef.current = true;
+        if (!eligibility.eligible) {
+          setMessageMeta((prev) => ({
+            ...prev,
+            [inserted.id]: {
+              status: "chat_only",
+              reason: eligibility.reason,
+              applaudedBy: [],
+              blocksAwarded: 0,
+              challengeIndex: activeChallengeIdx,
+              isBonus: false,
+            },
+          }));
+          void dbChannelRef.current?.send({
+            type: "broadcast",
+            event: "message_meta",
+            payload: {
+              messageId: inserted.id,
+              status: "chat_only",
+              reason: eligibility.reason,
+              challengeIndex: activeChallengeIdx,
+              isBonus: false,
+            },
+          });
+        } else if (isSolo) {
+          const blocksToAdd = Math.min(
+            isBonus ? 2 : 1,
+            Math.max(0, MAX_TOWER_BLOCKS - towerCountRef.current),
+          );
+          if (blocksToAdd > 0) {
+            if (!freshTowerRef.current) {
+              const { data: blockData } = await supabase
+                .from("tower_blocks")
+                .insert({
+                  room_id: participant.room_id,
+                  message_id: inserted.id,
+                  language: participant.language,
+                  position: 0,
+                })
+                .select("id")
+                .maybeSingle();
+              if (!blockData) {
+                freshTowerRef.current = true;
+              }
             }
+
+            appendAwardedBlocks(
+              inserted.id,
+              participant.id,
+              participant.language,
+              participant.puppet,
+              inserted.created_at,
+              blocksToAdd,
+              "main",
+            );
+            setLastBlockParticipantId(participant.id);
+
+            const nextChallenge = pickNextChallenge(challengeRef.current.id);
+            const nextIndex = activeChallengeIdx + 1;
+            setCurrentChallenge(nextChallenge);
+            setChallengeIndex(nextIndex);
           }
 
-          if (!addedBlock && freshTowerRef.current) {
-            addedBlock = {
-              id: `local-block-${inserted.id}`,
-              room_id: participant.room_id,
-              message_id: inserted.id,
-              language: participant.language,
-              puppet: participant.puppet,
-              participant_id: participant.id,
-              position: towerCountRef.current + 1,
-              created_at: inserted.created_at,
-            };
-          }
-
-          if (addedBlock) {
-            const finalBlock = addedBlock;
-            setTowerBlocks((prev) => {
-              if (
-                prev.length >= MAX_TOWER_BLOCKS ||
-                prev.some(
-                  (b) =>
-                    b.id === finalBlock.id ||
-                    b.message_id === finalBlock.message_id,
-                )
-              ) {
-                return prev;
-              }
-              const next = [...prev, finalBlock]
-                .sort((a, b) => a.position - b.position)
-                .slice(0, MAX_TOWER_BLOCKS);
-              return next;
-            });
-            setLatestBlockId(finalBlock.id);
-=======
-          const { data: blockData } = await supabase
-            .from("tower_blocks")
-            .insert({
-              room_id: participant.room_id,
-              message_id: inserted.id,
-              language: participant.language,
-              position: 0,
-            })
-            .select("id, room_id, message_id, language, position, created_at")
-            .maybeSingle();
-
-          if (blockData && isLanguageCode(blockData.language)) {
-            const newBlock: TowerBlock = {
-              id: blockData.id,
-              room_id: blockData.room_id,
-              message_id: blockData.message_id,
-              language: blockData.language,
-              puppet: participant.puppet,
-              position: blockData.position,
-              created_at: blockData.created_at,
-            };
-            setTowerBlocks((prev) => {
-              if (prev.some((b) => b.id === newBlock.id || b.position === newBlock.position)) {
-                return prev;
-              }
-              return [...prev, newBlock]
-                .sort((a, b) => a.position - b.position)
-                .slice(0, MAX_TOWER_BLOCKS);
-            });
-            setLatestBlockId(newBlock.id);
->>>>>>> 99167cafd868a760858b12c920027c14c2391a11
-          }
+          setMessageMeta((prev) => ({
+            ...prev,
+            [inserted.id]: {
+              status: "awarded",
+              reason: null,
+              applaudedBy: [],
+              blocksAwarded: blocksToAdd,
+              challengeIndex: activeChallengeIdx,
+              isBonus,
+            },
+          }));
+        } else {
+          setMessageMeta((prev) => ({
+            ...prev,
+            [inserted.id]: {
+              status: "pending_applause",
+              reason: null,
+              applaudedBy: [],
+              blocksAwarded: 0,
+              challengeIndex: activeChallengeIdx,
+              isBonus,
+            },
+          }));
+          void dbChannelRef.current?.send({
+            type: "broadcast",
+            event: "message_meta",
+            payload: {
+              messageId: inserted.id,
+              status: "pending_applause",
+              reason: null,
+              challengeIndex: activeChallengeIdx,
+              isBonus,
+            },
+          });
         }
 
+        const presentLangs = onlineRef.current.map((p) => p.language);
+        const otherTargetLangs = getCrossLanguageTargets(participant.language, presentLangs);
         if (otherTargetLangs.length > 0) {
           void requestTranslations(inserted.id, otherTargetLangs, false);
         }
@@ -983,10 +1148,107 @@ export function useBabelRoom(participant: ParticipantSession) {
         setSending(false);
       }
     },
-    [participant, requestTranslations, triggerSpeech],
+    [participant, requestTranslations, triggerSpeech, appendAwardedBlocks],
   );
 
-<<<<<<< HEAD
+  const applaudMessage = useCallback(
+    async (messageId: string) => {
+      const msg = messagesRef.current.find((m) => m.id === messageId);
+      if (!msg || msg.participant_id === participant.id) return;
+      if (towerCountRef.current >= MAX_TOWER_BLOCKS) return;
+
+      const curMeta = messageMetaRef.current[messageId];
+      if (curMeta?.status === "chat_only") return;
+      if (curMeta?.applaudedBy.includes(participant.id)) return;
+
+      const isFirstApproval = !curMeta || curMeta.status === "pending_applause";
+      const baseCount = isFirstApproval ? (curMeta?.isBonus ? 2 : 1) : 1;
+      const blocksToAdd = Math.min(
+        baseCount,
+        Math.max(0, MAX_TOWER_BLOCKS - towerCountRef.current),
+      );
+      if (blocksToAdd <= 0) return;
+
+      const nextChallenge = isFirstApproval
+        ? pickNextChallenge(challengeRef.current.id)
+        : challengeRef.current;
+      const nextChallengeIndex = isFirstApproval
+        ? challengeIndexRef.current + 1
+        : challengeIndexRef.current;
+
+      if (isFirstApproval && !freshTowerRef.current) {
+        const { data: blockData } = await supabase
+          .from("tower_blocks")
+          .insert({
+            room_id: participant.room_id,
+            message_id: msg.id,
+            language: msg.source_language,
+            position: 0,
+          })
+          .select("id")
+          .maybeSingle();
+        if (!blockData) {
+          freshTowerRef.current = true;
+        }
+      }
+
+      appendAwardedBlocks(
+        msg.id,
+        msg.participant_id,
+        msg.source_language,
+        msg.sender?.puppet,
+        msg.created_at,
+        blocksToAdd,
+        isFirstApproval ? "main" : `ov-${participant.id}`,
+      );
+
+      setMessageMeta((prev) => {
+        const cur = prev[msg.id];
+        const prevApplauded = cur?.applaudedBy ?? [];
+        if (prevApplauded.includes(participant.id)) return prev;
+        return {
+          ...prev,
+          [msg.id]: {
+            status: "awarded",
+            reason: null,
+            applaudedBy: [...prevApplauded, participant.id],
+            blocksAwarded: (cur?.blocksAwarded ?? 0) + blocksToAdd,
+            challengeIndex: cur?.challengeIndex ?? challengeIndexRef.current,
+            isBonus: cur?.isBonus ?? false,
+          },
+        };
+      });
+
+      if (isFirstApproval) {
+        setLastBlockParticipantId(msg.participant_id);
+        setCurrentChallenge(nextChallenge);
+        setChallengeIndex(nextChallengeIndex);
+      }
+
+      try {
+        await dbChannelRef.current?.send({
+          type: "broadcast",
+          event: "message_applause",
+          payload: {
+            messageId: msg.id,
+            authorId: msg.participant_id,
+            authorLang: msg.source_language,
+            authorPuppet: msg.sender?.puppet,
+            createdAt: msg.created_at,
+            byParticipantId: participant.id,
+            blocksToAdd,
+            isFirstApproval,
+            nextChallengeId: nextChallenge.id,
+            nextChallengeIndex,
+          },
+        });
+      } catch {
+        // ignore broadcast errors
+      }
+    },
+    [participant.id, participant.room_id, appendAwardedBlocks],
+  );
+
   const restartRound = useCallback(async () => {
     setRestarting(true);
     const resetAt = new Date().toISOString();
@@ -1035,6 +1297,10 @@ export function useBabelRoom(participant: ParticipantSession) {
     setTowerBlocks([]);
     setLatestBlockId(null);
     setActiveSpeech(null);
+    setMessageMeta({});
+    setLastBlockParticipantId(null);
+    setChallengeIndex(0);
+    setCurrentChallenge(STAGE_CHALLENGES[0]!);
     messagePuppetRef.current.clear();
     messageParticipantRef.current.clear();
     requestedTranslationsRef.current.clear();
@@ -1052,8 +1318,6 @@ export function useBabelRoom(participant: ParticipantSession) {
     }
   }, [participant, runResetRoom]);
 
-=======
->>>>>>> 99167cafd868a760858b12c920027c14c2391a11
   const leaveRoom = useCallback(async () => {
     setLeaving(true);
     try {
@@ -1090,10 +1354,7 @@ export function useBabelRoom(participant: ParticipantSession) {
       setLatestBlockId(null);
       setActiveSpeech(null);
       messagePuppetRef.current.clear();
-<<<<<<< HEAD
       messageParticipantRef.current.clear();
-=======
->>>>>>> 99167cafd868a760858b12c920027c14c2391a11
       setLeaving(false);
     }
   }, [participant.id, participant.room_id, runResetRoom]);
@@ -1107,16 +1368,18 @@ export function useBabelRoom(participant: ParticipantSession) {
     latestBlockId,
     onlineParticipants,
     activeSpeech,
+    currentChallenge,
+    challengeIndex,
+    isBonusRound: isBonusChallengeRound(challengeIndex),
+    lastBlockParticipantId,
+    messageMeta,
     loadingRoom,
     sending,
     leaving,
-<<<<<<< HEAD
     restarting,
     sendMessage,
+    applaudMessage,
     restartRound,
-=======
-    sendMessage,
->>>>>>> 99167cafd868a760858b12c920027c14c2391a11
     leaveRoom,
   };
 }

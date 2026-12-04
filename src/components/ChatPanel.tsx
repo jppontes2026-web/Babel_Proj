@@ -1,24 +1,35 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { Send } from "lucide-react";
+import { Check, HandHeart, Send, Sparkles } from "lucide-react";
 import {
+  evaluateMessageForBlock,
   LANGUAGE_MAP,
   MAX_MESSAGE_LENGTH,
+  MAX_TOWER_BLOCKS,
   PUPPET_MAP,
   shouldTranslateForViewer,
   type BabelMessage,
   type LanguageCode,
+  type StageChallenge,
 } from "@/lib/babel";
+import type { MessageBlockMeta } from "@/hooks/useBabelRoom";
 
 interface ChatPanelProps {
   messages: BabelMessage[];
   currentParticipantId: string;
   viewerLanguage: LanguageCode;
+  currentChallenge: StageChallenge;
+  isBonusRound: boolean;
+  onlineCount: number;
+  lastBlockParticipantId: string | null;
+  towerBlockCount: number;
+  messageMeta: Record<string, MessageBlockMeta>;
   translations: Record<string, Partial<Record<LanguageCode, string>>>;
   pendingIds: Set<string>;
   failedIds: Set<string>;
   loading: boolean;
   sending: boolean;
   onSend: (text: string) => Promise<{ ok: boolean; error?: string }>;
+  onApplaud: (messageId: string) => void;
 }
 
 function formatTime(iso: string): string {
@@ -36,12 +47,19 @@ export function ChatPanel({
   messages,
   currentParticipantId,
   viewerLanguage,
+  currentChallenge,
+  isBonusRound,
+  onlineCount,
+  lastBlockParticipantId,
+  towerBlockCount,
+  messageMeta,
   translations,
   pendingIds,
   failedIds,
   loading,
   sending,
   onSend,
+  onApplaud,
 }: ChatPanelProps) {
   const [draft, setDraft] = useState("");
   const [inputError, setInputError] = useState<string | null>(null);
@@ -50,6 +68,23 @@ export function ChatPanel({
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "auto" });
   }, [messages.length]);
+
+  const previousOwnMessage = [...messages]
+    .reverse()
+    .find((m) => m.participant_id === currentParticipantId)?.original_text;
+
+  const draftEvaluation =
+    draft.trim().length > 0
+      ? evaluateMessageForBlock({
+          text: draft,
+          participantId: currentParticipantId,
+          previousOwnMessage,
+          onlineParticipantCount: onlineCount,
+          lastBlockParticipantId,
+          challenge: currentChallenge,
+          currentBlockCount: towerBlockCount,
+        })
+      : null;
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
@@ -163,6 +198,71 @@ export function ChatPanel({
                     {msg.original_text}
                   </p>
                 )}
+
+                {(() => {
+                  const meta = messageMeta[msg.id];
+                  if (!meta) return null;
+                  const alreadyApplauded = meta.applaudedBy.includes(currentParticipantId);
+                  const canApplaudPending =
+                    meta.status === "pending_applause" &&
+                    !isOwn &&
+                    !alreadyApplauded &&
+                    towerBlockCount < MAX_TOWER_BLOCKS;
+                  const canOvateExtra =
+                    meta.status === "awarded" &&
+                    !isOwn &&
+                    !alreadyApplauded &&
+                    onlineCount >= 3 &&
+                    towerBlockCount < MAX_TOWER_BLOCKS;
+
+                  return (
+                    <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-1.5">
+                      {meta.status === "chat_only" && (
+                        <span className="text-[11px] text-muted-foreground">
+                          Só conversa · {meta.reason ?? "não pontuou"}
+                        </span>
+                      )}
+
+                      {meta.status === "pending_applause" && (
+                        <span className="inline-flex items-center gap-1 text-[11px] text-noir-gold">
+                          <Sparkles className="h-3 w-3" aria-hidden="true" />
+                          {isOwn
+                            ? "Cumpriu o desafio · aguardando aplauso da sala"
+                            : `Válida · vale ${meta.isBonus ? "2 blocos" : "1 bloco"}`}
+                        </span>
+                      )}
+
+                      {meta.status === "awarded" && (
+                        <span className="inline-flex items-center gap-1 text-[11px] font-medium text-noir-gold">
+                          <Check className="h-3 w-3" aria-hidden="true" />
+                          +{meta.blocksAwarded}{" "}
+                          {meta.blocksAwarded === 1 ? "bloco" : "blocos"}
+                          {meta.applaudedBy.length > 0 &&
+                            ` · ${meta.applaudedBy.length} ${
+                              meta.applaudedBy.length === 1 ? "aplauso" : "aplausos"
+                            }`}
+                        </span>
+                      )}
+
+                      {(canApplaudPending || canOvateExtra) && (
+                        <button
+                          type="button"
+                          onClick={() => onApplaud(msg.id)}
+                          className="label-noir inline-flex cursor-pointer items-center gap-1.5 border border-noir-gold/80 bg-noir-gold/15 px-2.5 py-1 text-[10px] text-noir-gold transition-colors hover:bg-noir-gold hover:text-background"
+                        >
+                          <HandHeart className="h-3 w-3" aria-hidden="true" />
+                          <span>
+                            {canApplaudPending
+                              ? meta.isBonus
+                                ? "Aplaudir (+2 blocos)"
+                                : "Aplaudir (+1 bloco)"
+                              : "Ovacionar (+1 bônus)"}
+                          </span>
+                        </button>
+                      )}
+                    </div>
+                  );
+                })()}
               </article>
             );
           })
@@ -172,6 +272,23 @@ export function ChatPanel({
 
       {/* Composer */}
       <form onSubmit={handleSubmit} className="border-t border-border bg-background/80 p-3">
+        {draftEvaluation && (
+          <div className="mb-2 flex items-center justify-between gap-2 text-[11px]">
+            <span
+              className={
+                draftEvaluation.eligible ? "font-medium text-noir-gold" : "text-muted-foreground"
+              }
+            >
+              {draftEvaluation.eligible
+                ? isBonusRound
+                  ? "✓ Pronta para concorrer (Bônus ×2 blocos)"
+                  : onlineCount >= 2
+                    ? "✓ Pronta · envie e receba aplauso para pontuar"
+                    : "✓ Pronta para erguer bloco!"
+                : `Só conversa · ${draftEvaluation.reason}`}
+            </span>
+          </div>
+        )}
         {inputError && (
           <p role="alert" className="mb-2 text-xs text-noir-red">
             {inputError}
