@@ -187,32 +187,48 @@ export function BabelScene({
           </div>
 
           <div
+            aria-label="Quadro de vez do jogador"
             aria-live="polite"
-            className={`flex items-center justify-between gap-2 border-b border-border px-4 py-1.5 text-xs ${
+            className={`m-2.5 flex items-center justify-between gap-3 border-2 px-3.5 py-2.5 ${
               turnStatus.mode === "your_turn"
-                ? "bg-noir-gold/15 text-noir-gold"
+                ? "border-noir-gold bg-noir-gold/20 text-noir-gold"
                 : turnStatus.mode === "waiting"
-                  ? "bg-card/90 text-foreground"
-                  : "bg-card/60 text-muted-foreground"
+                  ? "border-foreground/45 bg-card text-foreground"
+                  : "border-noir-gold/50 bg-card/70 text-foreground"
             }`}
           >
-            <div className="flex items-center gap-2">
-              <span
-                className="h-2.5 w-2.5 shrink-0"
-                style={{
-                  backgroundColor: turnStatus.activeParticipant
-                    ? PUPPET_MAP[turnStatus.activeParticipant.puppet].cssVar
-                    : "var(--noir-gold)",
-                }}
-                aria-hidden="true"
-              />
-              <span className="label-noir font-semibold">{turnStatus.label}</span>
+            <div className="flex min-w-0 items-center gap-2.5">
+              {turnStatus.activeParticipant ? (
+                <PuppetHeadAvatar
+                  puppet={turnStatus.activeParticipant.puppet}
+                  accentColor={PUPPET_MAP[turnStatus.activeParticipant.puppet].cssVar}
+                  size={28}
+                  className="shrink-0"
+                />
+              ) : (
+                <span
+                  className="h-3 w-3 shrink-0 bg-noir-gold"
+                  aria-hidden="true"
+                />
+              )}
+              <div className="min-w-0">
+                <p className="label-noir text-[10px] opacity-80">
+                  {turnStatus.mode === "waiting" ? "Vez do outro jogador" : "Vez atual"}
+                </p>
+                <p className="truncate text-sm font-bold leading-tight">
+                  {turnStatus.label}
+                </p>
+              </div>
             </div>
-            {turnStatus.mode === "waiting" && (
-              <span className="text-[11px] text-muted-foreground">
-                Aguardando ponto
-              </span>
-            )}
+            <span
+              className={`label-noir shrink-0 border px-2 py-1 text-[10px] ${
+                turnStatus.isYourTurn
+                  ? "border-noir-gold bg-noir-gold text-background"
+                  : "border-border bg-background text-muted-foreground"
+              }`}
+            >
+              {turnStatus.isYourTurn ? "Pode responder" : "Aguarde"}
+            </span>
           </div>
         </>
       )}

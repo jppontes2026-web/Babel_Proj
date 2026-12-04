@@ -104,6 +104,10 @@ export function useBabelRoom(participant: ParticipantSession) {
 
   const towerCountRef = useRef<number>(0);
   towerCountRef.current = towerBlocks.length;
+  const towerBlocksRef = useRef<TowerBlock[]>(towerBlocks);
+  towerBlocksRef.current = towerBlocks;
+  const towerSinceRef = useRef<string>(towerSince);
+  towerSinceRef.current = towerSince;
 
   const messagePuppetRef = useRef<Map<string, PuppetId>>(new Map());
   const messageParticipantRef = useRef<Map<string, string>>(new Map());
@@ -232,12 +236,8 @@ export function useBabelRoom(participant: ParticipantSession) {
       setLoadingRoom(true);
       try {
         const useFreshTower = freshTowerRef.current;
-        const blocksQuery = supabase
-          .from("tower_blocks")
-          .select("id, room_id, message_id, language, position, created_at")
-          .eq("room_id", participant.room_id);
 
-        const [messagesRes, blocksRes, freshTowerMsgsRes] = await Promise.all([
+        const [messagesRes, blocksRes] = await Promise.all([
           supabase
             .from("messages")
             .select(
@@ -249,18 +249,13 @@ export function useBabelRoom(participant: ParticipantSession) {
             .limit(MAX_MESSAGES_HISTORY),
           useFreshTower
             ? Promise.resolve({ data: null })
-            : blocksQuery.order("position", { ascending: true }).limit(MAX_TOWER_BLOCKS),
-          useFreshTower
-            ? supabase
-                .from("messages")
-                .select(
-                  "id, room_id, participant_id, source_language, created_at, participants(puppet)",
-                )
+            : supabase
+                .from("tower_blocks")
+                .select("id, room_id, message_id, language, position, created_at")
                 .eq("room_id", participant.room_id)
                 .gte("created_at", towerSince)
-                .order("created_at", { ascending: true })
-                .limit(MAX_TOWER_BLOCKS)
-            : Promise.resolve({ data: null }),
+                .order("position", { ascending: true })
+                .limit(MAX_TOWER_BLOCKS),
         ]);
 
         if (cancelled) return;
@@ -321,31 +316,7 @@ export function useBabelRoom(participant: ParticipantSession) {
           }
         }
 
-        if (useFreshTower) {
-          const derivedBlocks: TowerBlock[] = (freshTowerMsgsRes.data ?? [])
-            .filter((row) => isLanguageCode(row.source_language))
-            .slice(0, MAX_TOWER_BLOCKS)
-            .map((row, idx) => {
-              const p = row.participants as unknown as { puppet: string } | null;
-              const blockPuppet =
-                p && isPuppetId(p.puppet)
-                  ? p.puppet
-                  : messagePuppetRef.current.get(row.id);
-              if (blockPuppet) messagePuppetRef.current.set(row.id, blockPuppet);
-              messageParticipantRef.current.set(row.id, row.participant_id);
-              return {
-                id: `local-block-${row.id}`,
-                room_id: row.room_id,
-                message_id: row.id,
-                language: row.source_language as LanguageCode,
-                ...(blockPuppet ? { puppet: blockPuppet } : {}),
-                participant_id: row.participant_id,
-                position: idx + 1,
-                created_at: row.created_at,
-              };
-            });
-          setTowerBlocks(derivedBlocks);
-        } else {
+        if (!useFreshTower) {
           const missingBlockMsgIds = Array.from(
             new Set(
               (blocksRes.data ?? [])
@@ -391,7 +362,7 @@ export function useBabelRoom(participant: ParticipantSession) {
                 created_at: b.created_at,
               };
             });
-          setTowerBlocks(formattedBlocks);
+          setTowerBlocks((prev) => (prev.length > formattedBlocks.length ? prev : formattedBlocks));
         }
 
         const msgIds = formattedMessages.map((m) => m.id);
@@ -495,6 +466,8 @@ export function useBabelRoom(participant: ParticipantSession) {
             challengeId: challengeRef.current.id,
             challengeIndex: challengeIndexRef.current,
             lastBlockParticipantId: lastBlockParticipantRef.current,
+            blocks: towerBlocksRef.current,
+            towerSince: towerSinceRef.current,
           },
         });
       }
@@ -552,7 +525,8 @@ export function useBabelRoom(participant: ParticipantSession) {
           if (
             onlineRef.current[0]?.id === participant.id ||
             challengeIndexRef.current > 0 ||
-            lastBlockParticipantRef.current !== null
+            lastBlockParticipantRef.current !== null ||
+            towerBlocksRef.current.length > 0
           ) {
             void dbChannelRef.current?.send({
               type: "broadcast",
@@ -561,6 +535,8 @@ export function useBabelRoom(participant: ParticipantSession) {
                 challengeId: challengeRef.current.id,
                 challengeIndex: challengeIndexRef.current,
                 lastBlockParticipantId: lastBlockParticipantRef.current,
+                blocks: towerBlocksRef.current,
+                towerSince: towerSinceRef.current,
               },
             });
           }
@@ -575,6 +551,8 @@ export function useBabelRoom(participant: ParticipantSession) {
                 challengeId?: unknown;
                 challengeIndex?: unknown;
                 lastBlockParticipantId?: unknown;
+                blocks?: unknown;
+                towerSince?: unknown;
               }
             | undefined;
           if (typeof data?.challengeIndex !== "number") return;
@@ -595,6 +573,17 @@ export function useBabelRoom(participant: ParticipantSession) {
             ) {
               setLastBlockParticipantId(data.lastBlockParticipantId);
             }
+          }
+
+          if (
+            Array.isArray(data.blocks) &&
+            data.blocks.length > towerBlocksRef.current.length
+          ) {
+            const syncedBlocks = (data.blocks as TowerBlock[]).slice(0, MAX_TOWER_BLOCKS);
+            setTowerBlocks(syncedBlocks);
+          }
+          if (typeof data.towerSince === "string" && data.towerSince < towerSinceRef.current) {
+            setTowerSince(data.towerSince);
           }
         },
       )

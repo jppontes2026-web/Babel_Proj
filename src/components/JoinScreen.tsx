@@ -121,7 +121,7 @@ export function JoinScreen({ onJoined, onJoinStart, onJoinAbort }: JoinScreenPro
       let freshTower = false;
       let towerSince: string | undefined;
       const probe = await probeOnlineParticipants(DEFAULT_ROOM_ID);
-      if (probe !== null && shouldResetRoomOnJoin(probe.onlineIds)) {
+      if (probe === null || shouldResetRoomOnJoin(probe.onlineIds)) {
         try {
           const resetRes = await runResetRoom({ data: { roomId: DEFAULT_ROOM_ID } });
           if (!resetRes?.ok) {
@@ -130,7 +130,7 @@ export function JoinScreen({ onJoined, onJoinStart, onJoinAbort }: JoinScreenPro
         } catch {
           freshTower = true;
         }
-      } else if (probe?.anyFreshTower) {
+      } else if (probe.anyFreshTower) {
         freshTower = true;
         towerSince = probe.earliestTowerSince ?? undefined;
       }
