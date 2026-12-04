@@ -94,7 +94,7 @@
 :root {
   color-scheme: dark;
   --radius: 0.125rem;
-  /* Torre de Babel — Noir Poster Palette (dark-only) */
+  /* Torre Cenica — Noir Poster Palette (dark-only) */
   --background: oklch(0.145 0.005 285);        /* #0B0B0D */
   --foreground: oklch(0.953 0.013 85);         /* #F4EFE6 */
   --card: oklch(0.201 0.009 285);              /* #16161A */
